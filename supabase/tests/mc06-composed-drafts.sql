@@ -144,8 +144,9 @@ SELECT pg_temp.check((SELECT bool_and((u ->> 'node_id')::uuid IN (SELECT id FROM
                      AND (SELECT count(*) FROM public.build_nodes n WHERE n.build_id = pg_temp.draft() AND n.payload ? 'uses') > 0,
   '1 ... links are uses, each naming a node of this draft');
 SELECT pg_temp.check((pg_temp.node('rules-1')).source_ref -> 'composed' -> 'values' -> 'text' ->> 'source' = 'quoted'
-                     AND (pg_temp.node('rules-1')).source_ref -> 'composed' -> 'values' -> 'text' -> 'ref' ->> 'source_id' = 'src-rules-gemini',
-  '1 ... each value''s source and source_ref beside it');
+                     AND NOT (pg_temp.node('rules-1')).source_ref -> 'composed' -> 'values' -> 'text' ? 'ref'
+                     AND (SELECT "values" -> 'by_key' -> 'rules-1' -> 'refs' -> 'text' ->> 'source_id' FROM public.composed_drafts WHERE build_id = pg_temp.draft()) = 'src-rules-gemini',
+  '1 ... each value''s source beside it, and where it came from on the draft''s own record');
 SELECT pg_temp.check((SELECT client_id = 'claude-client' AND composed_by = 'Claude' AND revision = 1
                          AND jsonb_array_length(rebuilt) = 1 AND rebuilt -> 0 ->> 'key' = 'chart-1' AND rebuilt -> 0 -> 'settled' = 'null'::jsonb
                          AND jsonb_array_length(skipped) > 0 AND (counts ->> 'values')::int > 0
@@ -160,7 +161,7 @@ SELECT pg_temp.check((public.create_composed_draft(pg_temp.rows(), pg_temp.chk()
   '2 the same key again is the same draft');
 SELECT pg_temp.check(pg_temp.state($q$SELECT public.create_composed_draft(pg_temp.rows(), '{"errors":[{"code":"schema"}]}'::jsonb)$q$) = 'BGCHK',
   '2 a document the check did not pass is refused');
-SELECT pg_temp.check(pg_temp.state($q$SELECT public.create_composed_draft(jsonb_set(pg_temp.rows(), '{nodes,0,type}', '"command"'), pg_temp.chk())$q$) = 'BGTYP',
+SELECT pg_temp.check(pg_temp.state($q$SELECT public.create_composed_draft(jsonb_set(pg_temp.rows(), '{nodes,0,type}', '"no_such_type"'), pg_temp.chk())$q$) = 'BGTYP',
   '2 a node type the registry lacks is refused');
 SELECT pg_temp.check(pg_temp.state($q$SELECT public.create_composed_draft(jsonb_set(pg_temp.rows(), '{nodes,0,made_by}', '"nope"'), pg_temp.chk())$q$) = 'BGKEY',
   '2 a maker the draft does not hold is refused');

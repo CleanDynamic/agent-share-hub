@@ -48,9 +48,10 @@ import { MISSING } from "./buildModel";
 import { BeforeYouSendPanel } from "./BeforeYouSend";
 import { NEED_TILE_PHONE, NeedIcon, NeedName, NeedToUse, needKey, needKinds, needLine, noteGroupOf } from "./needIcon";
 import { ReaderSelectionProvider, rowLit, useSharedSelection } from "./readerSelection";
+import { MakeThis } from "@/components/build/make/MakeThis";
 import { PICK_ROW_LIT, PICK_ROW_PAD, PICK_ROW_RADIUS } from "../compose/detailsRecipes";
 import { DetailsGroup, StepsList, copyTextOf, needDomId, stepDomId } from "./BuildSteps";
-import { AnatomyPanel, DOWNLOAD_COPY, HEAD_ACTIONS_COPY, TimelinePanel, Viewer, selectedPart, useAnnouncer, useConfirmed, type BuildViewProps } from "./BuildView";
+import { AnatomyPanel, DOWNLOAD_COPY, HEAD_ACTIONS_COPY, MadeFromLines, TimelinePanel, Viewer, selectedPart, useAnnouncer, useConfirmed, type BuildViewProps } from "./BuildView";
 
 /* ── type ── */
 
@@ -121,6 +122,7 @@ function PhoneHead({ hero, thread }: { hero: BuildHeroView; thread?: BuildThread
       ) : null}
       {/* CN-02 H2, H22: the byline's second line: its links, in the meta's type. The credit is the Rebuilt from link, said once. */}
       <BylineLinks links={hero.links} phone style={type(15, 400, t.label, "20px")} />
+      <MadeFromLines composed={hero.composed} copiedFrom={hero.copiedFrom} />
       {hero.summary ? (
         <p data-testid="build-summary" title={hero.summary} style={{ ...type(13, 400, t.text2, "16px"), margin: 0, minWidth: 0, ...ellipsis }}>
           {hero.summary}
@@ -407,6 +409,8 @@ export function PhoneBuild(props: BuildViewProps) {
           <PhoneActions actions={actions} announce={announce} />
         </div>
         {hero.thread ? <PhonePost thread={hero.thread} maker={hero.maker?.name} /> : null}
+        {/* RE-13: here, and not over What you need, which is under every step. */}
+        {steps?.make ? <div style={side}><MakeThis make={steps.make} phone /></div> : null}
       </section>
 
       <div data-testid="build-steps-panel" style={{ display: "flex", flexDirection: "column", minWidth: 0, paddingTop: manyTabs ? 8 : 20 }}>

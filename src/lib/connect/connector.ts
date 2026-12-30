@@ -43,9 +43,21 @@ export const GUIDE_LINKS: Partial<Record<ConnectorTool, GuideLink>> = {
   },
 };
 
+/** The repository the plugin is installed from, and its folder there. */
+const PLUGIN_REPO = "CleanDynamic/agent-share-hub";
+const PLUGIN_FOLDER = "integrations/openbuilds-plugin";
+
 /**
- * MC-09: the OpenBuilds plugin for coding tools, as `/connect` step 3 shows it. The plugin is MC-10's; this is the
- * command the reference picture (design/reference/connector/pictures/04-proposed-connect.jpg) draws, for MC-10 to
- * confirm against each harness's own install route.
+ * RE-10: how the plugin is installed, one entry for each coding tool it was really installed in (Claude Code 2.1.358 and Codex
+ * 0.180.0, each in an empty folder). The marketplace is added first; without `--sparse` that fetches the whole repository.
  */
-export const PLUGIN_INSTALL_COMMAND = "claude plugin install openbuilds";
+export const PLUGIN_INSTALL: readonly { tool: string; command: string }[] = [
+  {
+    tool: "Claude Code",
+    command: `claude plugin marketplace add ${PLUGIN_REPO} --sparse .claude-plugin ${PLUGIN_FOLDER}\nclaude plugin install openbuilds@openbuilds`,
+  },
+  {
+    tool: "Codex",
+    command: `codex plugin marketplace add ${PLUGIN_REPO} --sparse .agents/plugins --sparse ${PLUGIN_FOLDER}\ncodex plugin add openbuilds@openbuilds`,
+  },
+];

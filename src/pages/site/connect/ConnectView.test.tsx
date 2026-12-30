@@ -69,14 +69,18 @@ describe("ConnectView", () => {
   it("MC-09: Ask your AI has three phrases to copy and one line on where each lands", () => {
     draw();
     const phrases = within(screen.getByTestId("connect-phrases")).getAllByRole("listitem").map((li) => li.querySelector("span")!.textContent);
-    expect(phrases).toEqual(["“Send this session to OpenBuilds.ai raw”", "“Put this on OpenBuilds.ai”", "“Find builds in my work”"]);
+    expect(phrases).toEqual(["“Put this on OpenBuilds.ai so someone else can make it”", "“Send this session to OpenBuilds.ai raw”", "“Find builds in my work”"]);
     expect(screen.getByRole("button", { name: "Copy “Find builds in my work”" })).toBeInTheDocument();
     expect(screen.getByText("Raw goes to Sources. Composed goes to Drafts, linked to its sources. Keys and passwords are removed before anything is kept.")).toBeInTheDocument();
   });
 
   it("MC-09: Coding tools: add the plugin, with its install command, and Go to Drafts leaves for Drafts", () => {
     const { onDone } = draw();
-    expect(screen.getByTestId("plugin-command").textContent).toBe("claude plugin install openbuilds");
+    const [claude, codex] = screen.getAllByTestId("plugin-command").map((code) => code.textContent);
+    expect(claude).toBe("claude plugin marketplace add CleanDynamic/agent-share-hub --sparse .claude-plugin integrations/openbuilds-plugin\nclaude plugin install openbuilds@openbuilds");
+    expect(codex).toBe("codex plugin marketplace add CleanDynamic/agent-share-hub --sparse .agents/plugins --sparse integrations/openbuilds-plugin\ncodex plugin add openbuilds@openbuilds");
+    expect(screen.getByRole("button", { name: "Copy both lines for Claude Code" })).toBeInTheDocument();
+    expect(screen.getByText("/openbuilds make")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Go to Drafts" }));
     expect(onDone).toHaveBeenCalled();
   });

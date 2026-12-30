@@ -30,5 +30,17 @@ export const FORMAT_PUBLIC_PATH = `/format/${FORMAT_NAME}/v${FORMAT_VERSION}/`;
  */
 export const MAX_COMPOSED_CHARS = MAX_RAW_TEXT_CHARS;
 
+/**
+ * RE-06: how big a draft can grow, sent in parts. Measured in
+ * design/audits/re/re-06-before.md: above these the composer is too slow.
+ * public.draft_limits() says the same in the database, which decides.
+ */
+export const MAX_DRAFT_CHARS = 800_000;
+/** Steps and pieces a draft can grow to. */
+export const MAX_DRAFT_NODES = 600;
+export const MAX_DRAFT_SESSIONS = 100;
+
 /** Files per draft. */
-export const MAX_FILES_PER_DRAFT = 20;
+export const MAX_FILES_PER_DRAFT = 100;
+/** A draft's files together: what twenty of the largest came to before RE-06. */
+export const MAX_DRAFT_FILES_BYTES = 20 * 20 * 1024 * 1024;

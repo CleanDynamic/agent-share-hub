@@ -69,6 +69,18 @@ From `design/reference/connector/README.md`. Each holds for every step.
 9. **The model narrates; the server supplies facts.** The server returns exact
    source text, ids, links, counts and checks. It never summarises or writes
    prose of its own.
+10. **There are two ways to compose** (RE series). *As it happened* records
+    what the builder did and quotes it. It is everything above, unchanged.
+    *From the output* takes a finished project apart and writes the build that
+    makes it again. Only in the second may an AI write a prompt no source holds
+    as the prompt to use, and it is marked `written_from_output`. A document
+    says which it is in `approach`.
+11. **The server keeps a breakdown and leads the work** (RE series). What it
+    tells an AI to do next is fixed text written by OpenBuilds, with ids and
+    counts filled in, for work the builder asked for. The method is published
+    with the format's files, a pass names only this server's tools, and nothing
+    read from a project is ever part of it. Decision 9 still holds: the server
+    never writes prose about anyone's project.
 
 ---
 
@@ -130,10 +142,22 @@ every tool description, page and reply.
 | **Group** | Sources the hub thinks belong to one build, with the reasons |
 | **Rebuilt** | A prompt the AI wrote from memory because no source held it |
 | **Gap** | Something the sources don't record, listed as such |
+| **Breakdown** | The private record of what a project holds and where each detail went |
+| **Detail** | One thing that has to be true of a copy |
+| **Open** | A detail with no home, a unit nobody read, or a question nobody answered |
+| **Output** | The finished thing. In the document, `result` |
+| **Written from the output** | Where such a prompt came from. On screen: "Written by Claude from the output" |
+| **Making** | Following someone else's build to make it yourself. "3 builds you're making". Never "following", which on this site is what you do to a person |
+| **As expected, Not as expected, Not looked at, Skipped** | What a Check showed the person making it. Never "passed" or "failed" |
+| **Your version** | What someone made from a build. It becomes a rebuild only when they post it |
 
 Note that **gap** in the build vocabulary (a narrative node type) and **Gap**
 in the connector's words (something the sources don't record) are different
 things; a composed draft lists its gaps in the format's `gaps` array.
+
+Never on screen, from the RE series: "forensic", "reverse engineer",
+"deconstruct", "ledger", "obligation", "unit", "home". Never "route" for this:
+that is the RT series' word.
 
 ---
 
@@ -152,7 +176,7 @@ would collide. The EX series wrote `buildgallery_`; the code is the name.
 
 ## The tools
 
-The tool set, all built by MC-14 (checked against `index.ts` by MC-15). The
+The tool set (checked against `index.ts` by MC-15, and by RE-03 for the breakdown). The
 seven raw-send tools came before the series and are marked; every other tool
 was added by the prompt named beside its group.
 
@@ -160,12 +184,15 @@ was added by the prompt named beside its group.
 |---|---|---|
 | Format | `get_build_format`, `check_build` | MC-04 |
 | Raw sends | `whoami`, `list_drafts`, `begin_import`, `append_chunk`, `finish_import`, `get_import_status`, `list_imports` (**the first seven**), `upload_files` | before the series; `upload_files` MC-06 |
-| Composed drafts | `create_draft`, `update_draft`, `preview_draft` | MC-06 |
+| Composed drafts | `create_draft`, `update_draft`, `get_draft`, `preview_draft` | MC-06; `get_draft` RE-06 |
+| Breakdown | `start_breakdown`, `next_pass`, `record_findings`, `check_breakdown`, `get_breakdown` | RE-03 |
 | Sources hub | `list_my_work`, `list_sources`, `get_source`, `group_sources` | MC-08 |
-| Public reading | `search`, `get_build`, `get_piece`, `get_setup`, `export_reuse` | MC-13 |
-| Preparation | `prepare_help_post`, `prepare_reply`, `list_notifications`, `get_notification_context` | MC-14 |
+| Public reading | `search`, `get_build`, `get_piece`, `get_setup`, `export_reuse` | MC-13; matching, and links to a step, session or part RE-11 |
+| Making | `start_making`, `next_step`, `record_step` | RE-14 |
+| Preparation | `prepare_help_post`, `prepare_reply`, `list_notifications`, `get_notification_context` | MC-14; a help post's exact error, made with, example and removed RE-11 |
 
-All prefixed `openbuilds_`. Ready-made prompts (MC-04): Find builds in my work,
+All prefixed `openbuilds_`. Ready-made prompts (MC-04; the first, RE-04; the second, RE-14): Make a
+build from something finished, Make this build with me, Find builds in my work,
 Compose a build, Curate my sessions, Improve my draft, Send this raw.
 
 **Never built:** publish, post, accept a suggestion, set Answered, bulk send,
@@ -174,10 +201,30 @@ design conversation, not an addition.
 
 ### What each kind of tool may touch
 
+- **Making** writes only the caller's own makings, which nobody else can read
+  and the builder isn't told of. A step goes out exactly as its builder wrote
+  it. The stop at a Check is the database's (`making_step_copies`), not the
+  model's; only the person can skip one.
+
 - **Raw sends** write only the caller's own imports and Sources. They never
   write a build.
 - **Composed drafts** write only through constrained database functions that
   create or change an unpublished build owned by the caller (decision 2).
+  `update_draft` adds, moves and links as well as replacing (RE-06), checked
+  as the draft it would be; all or none, never over the builder's own changes.
+  A draft being written in parts can't be posted until the tool says it is
+  done or the builder takes it over. `get_draft` reads one of the builder's
+  drafts back in the format, needs `sources:read`, and is logged.
+- **Breakdown** tools write only the caller's own breakdown, through the RE-02
+  functions, and never a build. What `next_pass` hands out is made from
+  `passes.json`, published with the format: a piece of work, the section of
+  `from-output.md` that covers it, what to record and what done looks like.
+  Units' names are listed under their own heading, as data. `create_draft` and
+  `update_draft` take a `breakdown_id`: with anything open they store nothing
+  and say what is open, unless the builder said to leave it. Once nothing is
+  open it names the read-through and the copy (`after-writing.md`, RE-07):
+  they are never lent or stored, the copy is made only on the builder's yes,
+  and a build never says that one was made.
 - **Sources hub** tools read the caller's own Sources, drafts and builds, and
   only with that tool's `sources:read` permission. Every read is logged.
 - **Public reading** returns the published, currently eligible version of a
@@ -279,6 +326,10 @@ that carries none of the scopes is decided by the switch; with
 (`403`, `WWW-Authenticate: Bearer error="insufficient_scope", scope="..."`) so
 the client asks the builder to authorise again.
 
+**A breakdown** (RE series) is made and read by the tool that started it under
+Compose drafts. Another of the builder's tools needs Read your Sources too.
+Every read by a tool that didn't start it is logged, as a read of a Source is.
+
 ---
 
 ## Annotations
@@ -299,13 +350,13 @@ The first seven:
 | `openbuilds_append_chunk` | false | false | true | false |
 | `openbuilds_finish_import` | false | false | true | false |
 
-The tools the series added, as `index.ts` declares them (`readOnly` or
+The tools added since, as `index.ts` declares them (`readOnly` or
 `write`; `destructiveHint` false, `idempotentHint` true and `openWorldHint`
 false on every one):
 
 | readOnlyHint true | readOnlyHint false |
 |---|---|
-| `get_build_format`, `check_build`, `preview_draft`, `list_my_work`, `list_sources`, `get_source`, `search`, `get_build`, `get_piece`, `get_setup`, `export_reuse`, `list_notifications`, `get_notification_context` | `upload_files`, `create_draft`, `update_draft`, `group_sources`, `prepare_help_post`, `prepare_reply` |
+| `get_build_format`, `check_build`, `get_draft`, `preview_draft`, `check_breakdown`, `get_breakdown`, `list_my_work`, `list_sources`, `get_source`, `search`, `get_build`, `get_piece`, `get_setup`, `export_reuse`, `list_notifications`, `get_notification_context` | `upload_files`, `create_draft`, `update_draft`, `start_breakdown`, `next_pass`, `record_findings`, `group_sources`, `start_making`, `next_step`, `record_step`, `prepare_help_post`, `prepare_reply` |
 
 Every tool, first or added, holds to the same three commitments:
 
@@ -326,6 +377,14 @@ must never produce a second copy:
   mechanism; MC-02 and MC-05 give a source its own identity and revisions,
   because a hash of redacted text can merge different sources and cannot see a
   later version of one session.
+
+- `openbuilds_record_findings` writes each finding **by its key**, and a pass
+  done twice is done once. `openbuilds_start_breakdown` returns the one it just
+  started for the same thing. `openbuilds_next_pass` lends a pass for 30
+  minutes; one that isn't used is offered again.
+- `openbuilds_start_making` returns the one already being made of the same
+  thing. `openbuilds_record_step` said twice keeps one. `openbuilds_next_step`
+  writes only that a step was given.
 
 A step that implements a write tool implements its mechanism in the same step.
 
@@ -363,11 +422,17 @@ The limits the series added, and the constant each became:
 | Open raw sends | 5 | `MAX_OPEN_IMPORTS` |
 | Composed drafts per day | 10 | `MAX_COMPOSED_PER_DAY` |
 | Composed document size | 400,000 characters | `MAX_COMPOSED_CHARS` (`_shared/format/limits.ts`) |
-| Files per draft | 20, 20 MiB each | `MAX_FILES_PER_DRAFT`, `MAX_FILE_BYTES` |
+| A draft sent in parts | 800,000 characters, 600 steps and pieces, 100 sessions | `MAX_DRAFT_CHARS`, `MAX_DRAFT_NODES`, `MAX_DRAFT_SESSIONS`, and `public.draft_limits()`, which decides |
+| Files per draft | 100, 20 MiB each, 400 MiB together | `MAX_FILES_PER_DRAFT`, `MAX_FILE_BYTES`, `MAX_DRAFT_FILES_BYTES` |
 | Reads of Sources per hour, per tool | 60 | `MAX_SOURCE_READS_PER_HOUR` |
 | Read log kept | 90 days | `READ_LOG_DAYS` |
 | Prepared posts and replies per day, open | 10, 5 | `MAX_PROPOSALS_PER_DAY`, `MAX_OPEN_PROPOSALS` |
 | Page size for lists | 20, at most 50 | `DEFAULT_PAGE_SIZE`, `MAX_PAGE_SIZE` |
+| Units, details in a breakdown | 5,000 each | `MAX_BREAKDOWN_UNITS`, `MAX_BREAKDOWN_DETAILS` (`_shared/breakdown/limits.ts`) |
+| Questions in a breakdown | 200 | `MAX_BREAKDOWN_QUESTIONS` |
+| Breakdowns in progress | 5 | `MAX_OPEN_BREAKDOWNS` |
+| Findings in one call | 200 | `MAX_FINDINGS_PER_CALL` |
+| How long a pass is lent | 30 minutes | `PASS_LENT_MINUTES` |
 
 Ceilings are enforced in the database, because an edge function cannot be
 trusted to count across concurrent requests, and an in-memory counter does not
@@ -381,6 +446,7 @@ hold across instances.
 | Redacted source | Until the builder deletes it |
 | Composed draft | As any draft |
 | Read log | 90 days |
+| Breakdown | Until the builder deletes it, or 90 days after it was last worked on (`BREAKDOWN_TTL_DAYS`) |
 
 ---
 
@@ -493,16 +559,21 @@ instructions or a prompt's text.
 
 A composed draft is written in the build format, `openbuilds-build` v1: JSON,
 described by JSON Schema 2020-12 in `supabase/functions/_shared/format/`
-(MC-04). The outline is in `design/reference/connector/README.md`, "The build
+(MC-04). `from-output.md` there is how a finished project is read, and
+`passes.json` what each pass asks (RE-04), and `after-writing.md` what
+follows once the build is stored (RE-07). The outline is in `design/reference/connector/README.md`, "The build
 format, outline". What the contract requires of it:
 
 - **Every value says where it came from.** Every value that holds content is
   `{ "value", "source", "source_ref"? }`, with `source` one of `quoted`,
-  `read_from_file`, `from_conversation`, `ai_written`, `rebuilt`, and
+  `read_from_file`, `from_conversation`, `ai_written`, `rebuilt`,
+  `written_from_output` (RE-01), and
   `source_ref` pointing at a record in a source
   (`{ source_id, entry, record_id?, json_pointer?, byte_range? }`).
 - **Prompts are quoted from sources** wherever a source holds them. A prompt
-  the AI wrote from memory is `rebuilt` and shown as such.
+  the AI wrote from memory is `rebuilt` and shown as such. In a build made from
+  a finished project (`approach: "from_output"`) a prompt nobody has the words of
+  is `written_from_output`, and says so (RE-09).
 - **Gaps are listed, never smoothed over** (`gaps`).
 - **Raw always survives.** A composed draft points at the raw sources it came
   from. Raw can be sent on its own and never has to become a build.
@@ -518,10 +589,13 @@ rewrites it.
 
 **On the build page (MC-15).** A posted build that was composed says so under
 its byline: "Composed with <tool> from <n> sessions in <n> tools · prompts
-quoted from their sessions", or "· <n> prompts rebuilt" when any were
+quoted from their sessions", or "· <n> prompts rebuilt" when any were. Written
+from a finished project, it says "Composed with <tool> · prompts written from the
+output", or "· 3 prompts quoted, 14 written from the output" (RE-09)
 (`COMPOSED_LINE_COPY` in `src/pages/site/build/BuildView.tsx`). The numbers come
 from `public.composed_line(build_id)`, which returns only the composer, the
-session and tool counts and the rebuilt count, for a build anyone may see,
+session and tool counts, how many prompts were rebuilt, written and quoted, and
+how the build was made, for a build anyone may see,
 because `composed_drafts` is readable by its owner alone. Work copied with
 `export_reuse` and recorded in `created_via.reuse` (MC-13) is credited on the
 same page as "From <build> by @<builder>".
@@ -600,7 +674,7 @@ replay of parsed rows).
 
 The builder's AI writes a document in the build format from the sources the
 builder points it to, checks it with `check_build`, and sends it with
-`create_draft` or `update_draft`. Those call constrained database functions
+`create_draft`, or in parts with `create_draft` and then `update_draft`. Those call constrained database functions
 that create or change an unpublished build owned by the caller, linked to its
 sources (decision 2). The builder opens it on the composer, sees where every
 value came from, and presses Post. `create_draft` takes `rebuild_of`, the
@@ -926,13 +1000,29 @@ Held by `e2e/tier3/hostile-content.spec.ts`.
    Sources, drafts and builds, and only with the permission the builder turned
    on for that tool. Public reading reads only what anyone can see.
 9. **Nothing ranks or proves.** No scores, completeness grades or "verified"
-   in any tool reply or connector surface.
+   in any tool reply or connector surface. Search has an order, which is not a
+   judgement: `openbuilds_search` orders by the words typed (how many a step
+   holds, how many in its title or prompt, how close together), then newest,
+   and by nothing else (RE-11). No like, save, rebuild or person touches it,
+   and why something matched is said in words the server fixes.
 10. **No asking an AI to search its own chat history.** The listed connector
     receives what the builder selected; reading local session logs is the
     plugin's job.
 11. **No bare `auth.uid()` in any RLS policy.** Always `(select auth.uid())`.
 12. **No content in logs, errors or telemetry.** Sizes, counts, states and ids
     only.
+13. **No work the builder has no right to share.** Asked once, before a
+    breakdown starts. Not for an app, site or repository that isn't theirs.
+14. **No real people's data in a build.** A sample keeps its shape and has
+    invented contents.
+15. **No breakdown shown to a reader.** Not its units, details, paths, commits
+    or questions, and nothing about a copy that was made to test a build. No
+    answer to anyone but the builder carries them, and no posted build's rows
+    do.
+16. **No source path in a node, however the build was composed.** Anyone can
+    read a posted build's nodes through the API. A node says how a value is
+    known (`quoted`); where it came from is on `composed_drafts`, which only the
+    builder reads.
 
 ---
 

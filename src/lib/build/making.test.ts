@@ -358,11 +358,12 @@ describe("sessions made in the composer (CA-04 P1)", () => {
         sessions_meta: {
           "typed-a": { tool: " claude ", date: "2026-10-01", secret: "x" },
           "typed-b": { tool: "claude" },
+          "typed-c": { tool: "claude", title: "From a finished project", workstream: "p1", composed_key: "first" },
           imp1: { goal: { condition: "tests pass" } },
           bad: "nope",
         },
       }),
-    ).toEqual({ "typed-a": { tool: "claude", date: "2026-10-01" }, imp1: { tool: null, date: "", goal: { condition: "tests pass" } } });
+    ).toEqual({ "typed-a": { tool: "claude", date: "2026-10-01" }, "typed-c": { tool: "claude", date: "", title: "From a finished project", workstream: "p1", composed_key: "first" }, imp1: { tool: null, date: "", goal: { condition: "tests pass" } } });
     expect(sessionsMetaOf(null)).toEqual({});
   });
 

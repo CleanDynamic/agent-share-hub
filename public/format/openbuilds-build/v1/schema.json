@@ -18,6 +18,13 @@
     "version": {
       "const": 1
     },
+    "approach": {
+      "enum": [
+        "as_it_happened",
+        "from_output"
+      ],
+      "description": "as_it_happened, the default: what the builder did, quoted. from_output: the build that makes a finished project again, its prompts written for someone to use."
+    },
     "title": {
       "$ref": "#/$defs/Value"
     },
@@ -88,8 +95,10 @@
         "read_from_file",
         "from_conversation",
         "ai_written",
-        "rebuilt"
-      ]
+        "rebuilt",
+        "written_from_output"
+      ],
+      "description": "written_from_output: written by you from the finished output, for someone to use. Only in a from_output document, on a step's text and fields, and on what an agent, a system prompt or a decision is told when the project held no such text."
     },
     "SourceRef": {
       "type": "object",
@@ -131,6 +140,15 @@
           "maxItems": 2
         }
       }
+    },
+    "Details": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,79}$"
+      },
+      "description": "The details of the builder's breakdown this holds, by id. Kept with the draft, for the builder only."
     },
     "Value": {
       "type": "object",
@@ -371,6 +389,17 @@
             "$ref": "#/$defs/Event"
           },
           "maxItems": 100
+        },
+        "details": {
+          "$ref": "#/$defs/Details"
+        },
+        "worked_from": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "$ref": "#/$defs/SourceRef"
+          },
+          "description": "What the step was written from. Kept with the draft, for the builder only."
         }
       },
       "allOf": [
@@ -503,6 +532,9 @@
         },
         "completeness": {
           "$ref": "#/$defs/Completeness"
+        },
+        "details": {
+          "$ref": "#/$defs/Details"
         }
       },
       "allOf": [

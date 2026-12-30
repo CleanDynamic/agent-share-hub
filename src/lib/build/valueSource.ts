@@ -28,6 +28,8 @@ export const VALUE_SOURCE_COPY = {
     conversation: "Said to the tool that made the draft",
     written: "No source records it",
   } satisfies Record<Exclude<CameFrom, "session">, string>,
+  /** RE-09: a prompt an AI wrote from the finished project. */
+  fromOutput: "Written from the output",
   edited: "Edited by the builder",
   empty: "Nothing",
   keep: "Keep the imported words in More details",
@@ -55,7 +57,7 @@ function valueOf(payload: Record<string, unknown>, key: string): string {
   return redactSecrets(items.map((item) => (isRecord(item) ? words(item.text) : "")).join("\n"));
 }
 
-const FROM: Readonly<Record<string, CameFrom>> = { quoted: "quoted", read_from_file: "file", from_conversation: "conversation", ai_written: "written", rebuilt: "written" };
+const FROM: Readonly<Record<string, CameFrom>> = { quoted: "quoted", read_from_file: "file", from_conversation: "conversation", ai_written: "written", rebuilt: "written", written_from_output: "written" };
 
 /** Where a node came from: null for one made here, copied from another build (its credit says so), or whose record does not say. */
 export function cameFromOf(source: unknown): CameFrom | null {

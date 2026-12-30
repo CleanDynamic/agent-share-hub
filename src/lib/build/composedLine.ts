@@ -16,7 +16,7 @@
 
 import { supabase } from "@/integrations/supabase/client";
 
-/** What the line says: who composed it and three counts. */
+/** What the line says: who composed it, and counts. */
 export interface ComposedLine {
   /** The connected tool's name as the send named it ("Claude"), or null. */
   composedBy: string | null;
@@ -24,6 +24,11 @@ export interface ComposedLine {
   tools: number;
   /** Prompts the AI wrote from memory that are still on the build. */
   rebuilt: number;
+  /** RE-09: prompts still as written from the finished project, or quoted from what the builder sent. Null before the function says. */
+  written: number | null;
+  quoted: number;
+  /** "from_output" for a build made from the finished project. */
+  approach: string | null;
 }
 
 /** One build that work here was copied from. */
@@ -55,7 +60,8 @@ const name = (value: unknown, max: number): string | null => {
 export function composedLineOf(value: unknown): ComposedLine | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const row = value as Record<string, unknown>;
-  return { composedBy: name(row.composed_by, 64), sessions: count(row.sessions), tools: count(row.tools), rebuilt: count(row.rebuilt) };
+  return { composedBy: name(row.composed_by, 64), sessions: count(row.sessions), tools: count(row.tools), rebuilt: count(row.rebuilt),
+    written: typeof row.written_prompts === "number" ? count(row.written_prompts) : null, quoted: count(row.quoted_prompts), approach: name(row.approach, 40) };
 }
 
 /** One build's composed line: null when nobody composed it, when it cannot be read, and before the migration. */

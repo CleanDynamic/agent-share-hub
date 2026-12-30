@@ -90,6 +90,10 @@ export const postLink = (rootId: string): string => `${SITE_URL}/openbuilds/topi
 export const HELP_POST_LABELS = {
   stuck: "What are you trying to do, and where are you stuck?",
   tried: "What have you tried?",
+  error: "The exact error",
+  madeWith: "Made with",
+  example: "An example",
+  removed: "Taken out for privacy",
 } as const;
 
 export interface HelpPostFields {
@@ -97,13 +101,18 @@ export interface HelpPostFields {
   expected?: string;
   observed?: string;
   attempted?: string;
+  exact_error?: string;
+  made_with?: string;
+  example?: string;
+  removed?: string;
 }
 
 /**
  * The words a help post shows, as the site writes an Ask for help post (bodyOf): each answer under its label on a line
  * of its own. The form's first question is what you are trying to do and where you are stuck: problem is the first,
  * expected and observed together the second, as paragraphs of the one answer. attempted is What have you tried?,
- * which is never required. Only the builder's tool's own text and the form's labels: nothing written here.
+ * which is never required. RE-11: the exact error, what it was made with, an example and what was taken out for privacy, each
+ * under its own label and in the form's order. Only the builder's tool's own text and the form's labels: nothing written here.
  */
 export function helpPostBody(fields: HelpPostFields): string {
   const text = (value: string | undefined) => (value && value.trim() ? value.trim() : null);
@@ -111,7 +120,14 @@ export function helpPostBody(fields: HelpPostFields): string {
   const stuck = [text(fields.problem), text(fields.expected), text(fields.observed)]
     .filter((p): p is string => Boolean(p))
     .join("\n\n");
-  return [part(HELP_POST_LABELS.stuck, stuck || null), part(HELP_POST_LABELS.tried, text(fields.attempted))]
+  return [
+    part(HELP_POST_LABELS.stuck, stuck || null),
+    part(HELP_POST_LABELS.tried, text(fields.attempted)),
+    part(HELP_POST_LABELS.error, text(fields.exact_error)),
+    part(HELP_POST_LABELS.madeWith, text(fields.made_with)),
+    part(HELP_POST_LABELS.example, text(fields.example)),
+    part(HELP_POST_LABELS.removed, text(fields.removed)),
+  ]
     .filter((p): p is string => Boolean(p))
     .join("\n\n");
 }
@@ -133,7 +149,8 @@ const PREPARE_COMMON =
 export const PREPARE_HELP_POST_DESCRIPTION =
   `Prepares a help post for the builder to review and post in one of ${SITE_NAME}'s spaces. Use it only when the ` +
   "builder asks for help with something they are making, with the space they name. Write what they are trying to do, " +
-  "then where they are stuck (what they expected and what happened) and what they tried when known. " + PREPARE_COMMON;
+  "then where they are stuck (what they expected and what happened), and when known the exact error, what they are using, the " +
+  "smallest example, what they tried and what you took out for privacy. Put the step they were on in piece_refs. " + PREPARE_COMMON;
 
 export const PREPARE_REPLY_DESCRIPTION =
   `Prepares a reply for the builder to review and post in a thread on ${SITE_NAME}. Use it only for the one thread ` +

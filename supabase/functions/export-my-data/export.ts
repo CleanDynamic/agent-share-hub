@@ -22,6 +22,8 @@ export interface Source {
   also?: [column: string, value: string];
   /** Rows whose status is not this (builds that are not drafts). */
   not?: [column: string, value: string];
+  /** Its migration may not be applied yet. A table that isn't there holds nothing of the person's, so it isn't reported missing. */
+  newer?: true;
 }
 
 export const SOURCES: readonly Source[] = [
@@ -47,7 +49,19 @@ export const SOURCES: readonly Source[] = [
   { key: "reports_made", table: "content_reports", by: "reporter_id", columns: "id, target_type, target_id, reason, note, status, created_at" },
   // Prompt 9 (G17): which Terms and Privacy policy versions the member accepted, when (server clock) and how.
   { key: "legal_acceptances", table: "legal_acceptances", by: "user_id", columns: "terms_version, privacy_version, accepted_at, source" },
+  // RE-02: the finished projects they had taken apart. Private to them, and kept 90 days after they were last worked on.
+  { key: "breakdowns", table: "breakdowns", by: "user_id", newer: true, columns: "id, title, kind, state, build_id, created_at, worked_at" },
+  { key: "breakdown_units", table: "breakdown_units", by: "user_id", newer: true, columns: "breakdown_id, key, area, kind, name, state, reason, nothing_here" },
+  { key: "breakdown_details", table: "breakdown_details", by: "user_id", newer: true, columns: "breakdown_id, key, subject, text, exact, known, from_units, against_units, decided, home_how, home_in, home_why" },
+  { key: "breakdown_questions", table: "breakdown_questions", by: "user_id", newer: true, columns: "breakdown_id, key, text, guess, details, answer, answered_by, answered_at" },
+  // RE-12: what they are making from someone's build, and what they did with each step. The step's own copy is its builder's words, so it
+  // stays out, as a repost's does: the file says which step.
+  { key: "makings", table: "makings", by: "user_id", newer: true, columns: "id, build_id, title, builder, what, what_key, what_name, place, tool, wants, variables, state, on_step, step_count, created_at, worked_at" },
+  { key: "making_steps", table: "making_steps", by: "user_id", newer: true, columns: "making_id, at, number, step_id, type, title, session, reached_at, done_at, changes, outcome, got, said_by, went_on" },
 ];
+
+/** No such table: Postgres 42P01 or PostgREST PGRST205. Never by its words. */
+const isMissingTable = (error: unknown) => ["42P01", "PGRST205"].includes(String((error as { code?: unknown } | null)?.code));
 
 /** The columns that must never appear in the file, whatever a source lists. The Vitest checks every source against this. */
 export const NEVER = ["stripe_account_id", "last_message_preview", "unread_count_a", "unread_count_b", "is_admin", "embedding", "subscription_price_id"] as const;
@@ -88,6 +102,7 @@ async function read(client: ReadClient, source: Source, userId: string): Promise
   if (source.also) query = query.eq(source.also[0], source.also[1]);
   if (source.not) query = query.neq(source.not[0], source.not[1]);
   const { data, error } = await query.limit(CAP);
+  if (error && source.newer && isMissingTable(error)) return [];
   if (error) throw error;
   return (data ?? []).map(own);
 }

@@ -1,0 +1,35 @@
+{
+  "project": "inbox-workflow",
+  "end": {
+    "did": "Turned it on for a day with six messages in the inbox.",
+    "saw": [
+      "Two bookings on the Bookings tab, both \"To confirm\".",
+      "Three drafts in Gmail and none in Sent.",
+      "One message in #front-desk.",
+      "Five messages labelled sorted, all still unread. The sixth was a newsletter and was left alone."
+    ]
+  },
+  "on_the_way": [
+    {
+      "after": "messages come in",
+      "did": "Ran the first four steps by hand.",
+      "saw": [
+        "Five of the six messages. The newsletter is gone."
+      ]
+    },
+    {
+      "after": "the model step works",
+      "did": "Ran it on the message about 13 June.",
+      "saw": [
+        "kind booking, people 4, and a reply that starts with Hello and doesn't promise a place."
+      ]
+    },
+    {
+      "after": "the branches are joined",
+      "did": "Ran a booking for 14 people.",
+      "saw": [
+        "It is starred. There is no draft and no row."
+      ]
+    }
+  ]
+}

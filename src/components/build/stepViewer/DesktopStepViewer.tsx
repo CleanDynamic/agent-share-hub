@@ -42,7 +42,7 @@ export function DesktopStepViewer(props: StepLayoutProps & { registerClose: (clo
       renderSlide={(at) => {
         const item = items[at];
         return (
-          <div style={STAGE}>
+          <div style={props.foot ? { ...STAGE, bottom: props.foot + 16 } : STAGE}>
             <div data-step-stage="" style={{ width: "100%", maxWidth: C.maxWidth, maxHeight: "100%", display: "flex", minHeight: 0 }}>
               {item.kind === "step" ? <StepCard item={item} ctx={ctx} live={at === index} /> : <ResultCard item={item} result={props.result} phone={false} live={at === index} />}
             </div>

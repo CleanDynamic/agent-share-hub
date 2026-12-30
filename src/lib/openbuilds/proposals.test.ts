@@ -137,7 +137,7 @@ describe("a prepared post as the review reads it", () => {
     const connector = readFileSync("supabase/functions/mcp/proposals.ts", "utf8");
     const labels = Object.fromEntries(KIND_COPY.ask_for_help.questions.map((q) => [q.key, q.label]));
     expect(connector).toContain(`stuck: "${labels.stuck}"`);
-    expect(connector).toContain(`tried: "${labels.tried}"`);
+    for (const key of ["tried", "error", "madeWith", "example", "removed"]) expect(connector).toContain(`${key}: "${labels[key]}"`);
     // Only the form's own labels: a prepared post reads exactly like one a person wrote in the form.
     const block = connector.slice(connector.indexOf("export const HELP_POST_LABELS"), connector.indexOf("} as const;", connector.indexOf("export const HELP_POST_LABELS")));
     expect(block.match(/^\s+\w+: "/gm)).toHaveLength(KIND_COPY.ask_for_help.questions.length);

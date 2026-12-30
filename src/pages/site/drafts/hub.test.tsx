@@ -169,7 +169,7 @@ describe("the hub's words (MC-07)", () => {
     const links = askLinks(request);
     expect(links.map((l) => l.label)).toEqual(["Open in Claude", "Open in ChatGPT"]);
     expect(links[0].href).toBe(`https://claude.ai/new?q=${encodeURIComponent(request)}`);
-    expect(links[1].href.startsWith("https://chatgpt.com/?q=")).toBe(true);
+    expect(links[1].href.startsWith("https://chatgpt.com/?prompt=")).toBe(true);
     expect(askRequest('My "quoted" name')).toContain(`my "My 'quoted' name" sources`);
   });
 
@@ -198,6 +198,7 @@ describe("the hub's words (MC-07)", () => {
     expect(readLines(thread, hub.tools, hub.sources, hub.groups).title).toBe("Claude read a thread from your notifications");
     expect(manageReadLines(list, hub.sources, hub.groups, Date.parse("2026-12-18T16:00:00Z")).title).toBe("Notifications");
     expect(manageReadLines(thread, hub.sources, hub.groups, Date.parse("2026-12-18T16:00:00Z")).title).toBe("A thread from your notifications");
+    expect(readLines({ ...list, kind: "draft" }, hub.tools, hub.sources, hub.groups).title).toBe("Claude read one of your drafts");
     expect(readLines({ ...list, kind: "list_my_work" }, hub.tools, hub.sources, hub.groups).title).toBe("Claude read the group list");
   });
 });

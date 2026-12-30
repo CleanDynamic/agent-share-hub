@@ -5,6 +5,7 @@
    number and sentence is sample content. */
 
 import { readOf } from "@/components/pagestate/pageStateModel";
+import type { MakingRow, MakingState } from "@/lib/making/makings";
 import type { DesignState } from "@/dev/useDesignTheme";
 import type { LibraryViewProps } from "@/pages/site/library/LibraryView";
 import { LIBRARY_KINDS, type CollectionEntry, type ItemState, type LibraryChange, type LibraryRow } from "@/pages/site/library/libraryModel";
@@ -143,3 +144,33 @@ export function visionLibraryProps(state: DesignState = "populated"): LibraryVie
         : undefined,
   };
 }
+
+/* ── RE-12: builds you're making (`design/reference/your-ai/pictures/09-builds-youre-making.jpg`) ── */
+
+const making = (over: Partial<MakingRow>): MakingRow => ({
+  id: "vm1", build_id: "vb1", title: "Inheritance tax desk calculator", builder: "amara", what: "build", what_key: null, what_name: null, place: "harness", tool: "Claude Code", wants: null, variables: {}, state: "making",
+  on_step: 8, step_count: 15, created_at: "", worked_at: "", done: 7, changed: 3, served: true, slug: "inheritance-tax-desk-calculator", build_changed: false, ...over,
+});
+
+export const visionMakings = (now: number): MakingRow[] => {
+  const at = (days: number, hours: number, minutes: number) => { const d = new Date(now - days * 86_400_000); d.setHours(hours, minutes, 0, 0); return d.toISOString(); };
+  return [
+    making({ worked_at: at(0, 11, 42) }),
+    making({ id: "vm2", title: "Inbox triage with a daily digest", builder: "kit", place: "page", tool: null, on_step: 3, step_count: 9, worked_at: at(1, 16, 5) }),
+    making({ id: "vm3", title: "Lead scoring from call notes", builder: "luke", place: "chat", tool: "Claude", state: "finished", on_step: 11, step_count: 11, worked_at: at(9, 9, 30) }),
+  ];
+};
+
+export const visionMakingState = (now: number): MakingState => ({
+  ...visionMakings(now)[0],
+  build_changed: true,
+  frame: {},
+  next: 8,
+  steps: Array.from({ length: 15 }, (_, index) => ({
+    at: index + 1, number: index + 1, step_id: `vs${index + 1}`, type: index === 4 || index === 6 ? "eval_run" : "prompt",
+    title: ({ 4: "Compare 40 estates worked by hand", 6: "Check the taper on five gifts", 7: "Draw the gift timeline" } as Record<number, string>)[index] ?? `Step ${index + 1}`,
+    session: null, reached: index < 8, can_read: true, done: index < 7,
+    changes: ({ 1: [{ what: "Rules for 2027/28 in place of 2026/27" }], 3: [{ what: "Two rates kept in a file, not in the code" }], 5: [{ what: "The header shows our own reference" }] } as Record<number, { what: string }[]>)[index] ?? [],
+    outcome: index === 4 ? "as_expected" : index === 6 ? "not_as_expected" : null, got: null, said_by: index === 6 ? "your_ai" : index === 4 ? "you" : null, went_on: index === 6,
+  })),
+});

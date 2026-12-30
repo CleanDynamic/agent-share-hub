@@ -991,6 +991,28 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
         }
       : null;
 
+  /* RE-13: Follow on this page and Carry on open the viewer on the step they are on. A step the builder has since taken out has none, so
+     the first is behind the bar, which says so. */
+  const making = view.make?.open ?? null;
+  useEffect(() => {
+    if (!making) return;
+    const from = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
+    openViewer(topIds.has(making.stepId) ? making.stepId : (raw[0]?.id ?? ""), from);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [making?.n]);
+  /* Help, sign in and Post leave the viewer for the page's own. */
+  const wasMaking = useRef(false);
+  useEffect(() => {
+    if (wasMaking.current && !making) setViewing(null);
+    wasMaking.current = making !== null;
+  }, [making]);
+  const wasViewing = useRef(false);
+  const makingClosed = view.make?.onClosed;
+  useEffect(() => {
+    if (wasViewing.current && !viewing && making) makingClosed?.();
+    wasViewing.current = viewing !== null;
+  }, [viewing, making, makingClosed]);
+
   /** Back to the post was pressed: the post takes focus as the window lets it go. */
   const backTo = view.onBackToPost;
   const openKey = view.focus?.open ? `${view.focus.open}:${view.focus.n}` : null;

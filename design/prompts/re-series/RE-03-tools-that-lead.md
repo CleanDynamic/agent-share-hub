@@ -6,6 +6,8 @@ Branch `re-03-tools-that-lead`. Pull request title: **RE-03 the connector leads 
 
 List the server's tools today, how `guard` checks switches, how descriptions are kept short, and what RE-00 found about results that say what to do next.
 
+**Decided, 28 December 2026** (`design/audits/re/re-00-before.md` has why). A pass is work, not behaviour. `next_pass` returns which units, which subject, what to record and what done looks like. Where the list below says "what to look for", it names the section of the published method (RE-04) and never carries new guidance of its own. It names only this server's tools, for work the builder asked for in that chat, and nothing read from the project is part of it. Its description says what it returns.
+
 ## Part 1: five tools
 
 All prefixed `openbuilds_`, each with its four annotations, `outputSchema` and a short description in the contract's style.

@@ -166,10 +166,69 @@ Deno.test("supabase/tests/mc06-iht-rows.json is draftOf's rows of the iht exampl
 Deno.test("LP-07: how the sessions fit together waits as a proposal on the first session, and is no use of a piece", () => {
   const doc = iht();
   const plain = draftOf(doc, () => true);
-  assert(plain.sessions.every((s) => !("composed_key" in s.meta) && !("proposed_links" in s.meta)));
+  assert(plain.sessions.every((s) => s.meta.composed_key === s.key && !("proposed_links" in s.meta)));
   const link = { id: "l1", kind: "parallel", parts: doc.sessions.slice(0, 2).map((s: { key: string }) => ({ type: "session", key: s.key })), joined_in: "not_recorded", source: "session", intent: "recorded" };
   const rows = draftOf({ ...doc, links: [...doc.links, link] }, () => true);
   assertEquals(rows.sessions[0].meta.proposed_links, [{ ...link, found: "composed" }]);
   assertEquals(rows.sessions.map((s) => s.meta.composed_key), doc.sessions.map((s: { key: string }) => s.key));
   assertEquals(rows.nodes, plain.nodes);
+});
+
+// ---- RE-01: a build made from its output -------------------------------------
+
+const fromOutput = () => JSON.parse(FORMAT_FILES["examples/from-output.json"]);
+
+Deno.test("RE-01: no node of a build made from its output holds a path or a detail id; the draft's own record holds both", () => {
+  const doc = fromOutput();
+  const rows = draftOf(doc);
+  type Item = { key: string; details?: string[]; worked_from?: unknown[]; pieces?: Item[] };
+  const steps = doc.sessions.flatMap((s: { steps: Item[] }) => s.steps) as Item[];
+  const everyDetail = [...steps, ...steps.flatMap((s) => s.pieces ?? [])].flatMap((item) => item.details ?? []);
+  const nodes = JSON.stringify(rows.nodes);
+  for (const never of [...everyDetail, "src-invoice-desk", "src/", ".ts\"", "HISTORY.txt", '"ref"', "worked_from", "from_output\":", "approach"]) assert(!nodes.includes(never), never);
+  assertEquals(rows.values.approach, "from_output");
+  const reader = rows.values.by_key!["reader-3"];
+  assertEquals(reader.details, steps.find((s) => s.key === "reader-3")!.details);
+  assertEquals(reader.worked_from, steps.find((s) => s.key === "reader-3")!.worked_from);
+  // A copied value's source is kept too, by the key it is stored under.
+  assertEquals(rows.values.by_key!["reader-2.1"].refs!.system_prompt, { source_id: "src-invoice-desk", entry: "src/agent/instructions.ts" });
+  assertEquals(rows.nodes.find((n) => n.key === "reader-2.1")!.values.system_prompt, { source: "read_from_file" });
+});
+
+Deno.test("RE-01: a prompt written from the output is neither rebuilt nor written by the AI, and its variables open in the composer", () => {
+  const rows = draftOf(fromOutput());
+  assertEquals(rows.rebuilt, []);
+  assertEquals(rows.ai_written.filter((key) => !key.includes(".")), []);
+  const row = rows.nodes.find((n) => n.key === "sheet-1")!;
+  assertEquals(row.values.text, { source: "written_from_output" });
+  assertEquals(row.payload.variables, [{ name: "month end", description: "The last day that counts as this month. Ours is the 25th" }]);
+});
+
+Deno.test("RE-01: a build made as it happened keeps its paths on the draft's record too, with only what reading it back needs beside them", () => {
+  for (const doc of [iht(), n8n()]) {
+    const { nodes, values } = draftOf(doc);
+    assertEquals(values.approach, undefined);
+    assert(!JSON.stringify(nodes).includes('"ref"'));
+    assert(Object.values(values.by_key!).every((n) => Object.keys(n).every((name) => ["refs", "kind", "state", "files"].includes(name))));
+  }
+  assertEquals(draftOf(iht()).values.by_key!["rules-1"].refs!.text.source_id, "src-rules-gemini");
+});
+
+Deno.test("RE-01: refs too big for the draft's record are left out, and its details are kept", () => {
+  const doc = fromOutput();
+  const far = { source_id: "s".repeat(200), entry: "e".repeat(400) };
+  doc.sessions[0].steps[1].fields.settings = [{ value: "x", source: "quoted", source_ref: far }];
+  doc.sessions[0].steps[1].pieces = Array.from({ length: 400 }, (_, i) => ({ key: `f${i}`, kind: "file", role: "sent", order: i + 1, name: { value: "x", source: "quoted", source_ref: far }, fields: {} }));
+  const { values } = draftOf(doc);
+  assert(!JSON.stringify(values.by_key).includes('"refs"'));
+  assertEquals(values.by_key!["reader-3"].details!.length, 14);
+  assertEquals(values.by_key!.f1, undefined);
+});
+
+Deno.test("RE-01: a change names no source in its node", () => {
+  const text = { value: "Ask", source: "quoted", source_ref: { source_id: "s", entry: "notes/one.md" } };
+  const { patches } = patchesOf([{ op: "replace", key: "reader-3", step: { kind: "prompt", text, details: ["d-009"] } }]);
+  const kept = JSON.stringify(patches);
+  assert(kept.includes('"quoted"'));
+  for (const never of ["notes/one.md", "d-009"]) assert(!kept.includes(never), never);
 });

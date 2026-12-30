@@ -8,6 +8,7 @@
 //   03-disconnected      /drafts, after Disconnect   (no picture: the toast and the tool's row)
 //   04-connect           /connect                    beside 04-proposed-connect.jpg
 //   05-composed-draft    /compose/<iht>              beside 05-proposed-composed-draft.jpg: the composer's source panel
+//   05-still-writing     /compose/<iht>, a tool still writing it (no picture: RE-06's section and its Take over)
 //   06-build-line        /b2/<iht slug>              beside 06-proposed-build-line.jpg
 //   07-raw-send          /drafts, a raw send arrived (no picture: the hub with the Claude Code send in it)
 //   08-claude-code-review  /compose/start, its review  (no picture: edited files inside their steps, and the held line)
@@ -135,6 +136,20 @@ test.describe("the connector walk", () => {
     await expect(page.getByRole("button", { name: "Keep, marked rebuilt" }).first()).toBeVisible();
     await page.waitForTimeout(1500);
     await frame(page, "05-composed-draft");
+    expect(errors).toEqual([]);
+    await page.context().close();
+  });
+
+  test("the composer while a tool is still writing", async ({ browser }) => {
+    test.setTimeout(180_000);
+    const { page, errors } = await open(browser, `/compose/${draft.id}`, "draft", undefined, { composed: { writing_since: "2026-12-28T10:00:00Z", taken_over_at: null } });
+    // RE-06: it says so, and one press takes the draft over.
+    const writing = page.getByTestId("composed-writing");
+    await expect(writing).toContainText("Claude is still writing this", { timeout: 60_000 });
+    await expect(writing.getByRole("button", { name: "Take over" })).toBeEnabled();
+    await writing.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(800);
+    await frame(page, "05-still-writing");
     expect(errors).toEqual([]);
     await page.context().close();
   });

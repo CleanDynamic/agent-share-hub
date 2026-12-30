@@ -1,0 +1,8 @@
+# From Google AI Studio
+GEMINI_KEY
+# The web app address of the script in the sheet
+SHEET_URL
+# Any long phrase. The same one goes in the script's properties
+SHEET_TOKEN
+# Optional
+PORT

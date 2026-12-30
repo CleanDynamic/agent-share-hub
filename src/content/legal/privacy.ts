@@ -119,6 +119,10 @@ export const privacy: LegalText = {
         },
         {
           kind: "p",
+          text: "If you ask your own AI tool to make a build from something finished, it keeps a breakdown here: the names of the files and other parts it read, what it found in them, the questions it asked and your answers. It does not keep the files themselves. Keys and passwords are removed before it is kept. A breakdown is visible only to you, and to the tools you connected. A posted build says that its prompts were written from the output, and nothing else about the breakdown.",
+        },
+        {
+          kind: "p",
           text: "A public build can be rebuilt by other people, quoted in a reply, and used to start a topic. You can turn off starting a topic from a build in the build's settings. The Terms explain what others can do with your public builds.",
         },
         {
@@ -242,6 +246,7 @@ export const privacy: LegalText = {
           rows: [
             ["Account and profile", "Until you delete your account in Settings › Your data. They leave the site at once."],
             ["Builds, drafts, topics, replies and comments", "Until you delete them or delete your account."],
+            ["A breakdown of a project, made by your AI tool", "Until you delete it on Drafts, delete your account, or 90 days pass with nobody working on it."],
             ["Messages", "Until they are deleted. {{NEED: retention period}}"],
             ["Imports sent from your AI tool and not yet reviewed", "They are marked as expired after 7 days. {{NEED: when expired imports are deleted}}"],
             ["Reports", "{{NEED: retention period}}"],
@@ -311,6 +316,7 @@ export const privacy: LegalText = {
             ["Changes made while offline (bg:pending:…)", "Local storage", "To hold your edits to a build until they reach our servers, so a reload loses nothing", "Until they have been saved"],
             ["Unsent prompts (ux-unsent:…, ux-unsent-tab)", "Session storage", "To keep a prompt you typed but did not send", "Until you send it, or close the tab"],
             ["A repost you have not finished (reposts:draft:v1:…)", "Local storage", "To keep your words, and which work you attached, when you close the repost window and choose Keep draft", "Until you post it or discard it"],
+            ["Builds you are making (making:v1)", "Local storage", "To remember which steps you have done, what you got and what you filled in, when you make a build from its page without signing in", "Until you sign in, which moves them to your account, or clear your browser"],
             ["Scroll position (scroll:v1:…)", "Session storage", "So Back and Forward return you to where you were on a page", "Until you close the tab"],
             ["Builds layout and chosen filters (builds:layout:v1, builds:labels:v1)", "Local storage", "To remember how you like the Builds page", "Until you clear your browser"],
             ["Composer view (bg-compose-view:…)", "Local storage", "To remember how the composer's session list is shown", "Until you clear your browser"],

@@ -169,7 +169,7 @@ export function RowSkeletons({ count, height = ROW, what }: { count: number; hei
 
 /** The panel's head: the fact is the h1, "New build" at the right. While the count is not known the h1 is read by screen
     readers only and a line of dots holds its place. */
-export function DraftsHead({ fact }: { fact: string | null }) {
+export function DraftsHead({ fact, start }: { fact: string | null; /** RE-08: "Make a build from something finished", beside New build. */ start?: ReactNode }) {
   const phone = useIsPhone();
   return (
     <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: `0 ${PANEL_PAD}px 8px`, minHeight: 40 }}>
@@ -183,9 +183,12 @@ export function DraftsHead({ fact }: { fact: string | null }) {
       ) : (
         <h1 style={{ margin: 0, fontFamily: FIGTREE, fontSize: 20, fontWeight: 600, lineHeight: "24px", letterSpacing: "-0.01em", color: t.text }}>{fact}</h1>
       )}
-      <Button variant="primary" size={phone ? 44 : 32} href="/compose/new">
-        New build
-      </Button>
+      <span style={{ display: "flex", gap: 8, flexShrink: 0 }}>
+        {start}
+        <Button variant="primary" size={phone ? 44 : 32} href="/compose/new">
+          New build
+        </Button>
+      </span>
     </header>
   );
 }
@@ -219,6 +222,8 @@ export function SideHead({ title, action }: { title: ReactNode; action?: ReactNo
 
 /** The page: the drafts panel and the side panel. Below 761 the side sections stack under the list, in one column. */
 export function DraftsLayout({
+  label = "Drafts",
+  sideLabel = "Connected tools and reads",
   head,
   draftsSection,
   sourcesSection,
@@ -227,6 +232,9 @@ export function DraftsLayout({
   hubMain,
   hubSide,
 }: {
+  /** What the two panels are called, when they aren't the drafts and the hub (RE-08's breakdown). */
+  label?: string;
+  sideLabel?: string;
   head: ReactNode;
   draftsSection: ReactNode;
   /** MC-05: the builder's kept sources, first in the side panel once the table is there. */
@@ -243,7 +251,7 @@ export function DraftsLayout({
   const two = useMinWidth(TWO_PANELS_MIN) && !phone;
   const wide = useMinWidth(WIDE_SIDE_MIN);
   const side = hubSide ? (
-    <aside aria-label="Connected tools and reads" style={{ ...panel, ...(phone ? PHONE_PANEL : null), display: "flex", flexDirection: "column", gap: 24, alignSelf: "start" }}>
+    <aside aria-label={sideLabel} style={{ ...panel, ...(phone ? PHONE_PANEL : null), display: "flex", flexDirection: "column", gap: 24, alignSelf: "start" }}>
       {hubSide}
     </aside>
   ) : (
@@ -254,7 +262,7 @@ export function DraftsLayout({
     </aside>
   );
   const draftsPanel = (
-    <section aria-label="Drafts" style={{ ...panel, ...(phone ? PHONE_PANEL : null), paddingBottom: 24 }}>
+    <section aria-label={label} style={{ ...panel, ...(phone ? PHONE_PANEL : null), paddingBottom: 24 }}>
       {head}
       {draftsSection}
     </section>

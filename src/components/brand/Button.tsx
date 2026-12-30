@@ -20,7 +20,7 @@
 // This is the new button. The shadcn `ui/button.tsx` and every call site of it
 // are untouched: they move when their page is rebuilt.
 
-import type { ButtonHTMLAttributes, CSSProperties, ReactNode } from "react";
+import { forwardRef, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 
 import { useIsPhone } from "@/components/shell/useMinWidth";
@@ -52,7 +52,8 @@ export interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement
   children: ReactNode;
 }
 
-export function Button({
+/** Takes a ref, so a menu can open from it (RE-13). */
+export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button({
   variant = "primary",
   size = 36,
   fontSize = 13,
@@ -71,7 +72,7 @@ export function Button({
   onPointerUp,
   onPointerCancel,
   ...rest
-}: ButtonProps) {
+}, ref) {
   const { state, handlers } = useInteractive<HTMLButtonElement>(
     { onMouseEnter, onMouseLeave, onFocus, onBlur, onPointerDown, onPointerUp, onPointerCancel },
     { disabled },
@@ -135,10 +136,10 @@ export function Button({
     );
   }
   return (
-    <button data-ui="button" data-variant={variant} aria-disabled={disabled || undefined} data-hover-fill={variant === "ghost" ? "" : undefined} type={type} disabled={disabled} {...rest} {...handlers} style={look}>
+    <button ref={ref} data-ui="button" data-variant={variant} aria-disabled={disabled || undefined} data-hover-fill={variant === "ghost" ? "" : undefined} type={type} disabled={disabled} {...rest} {...handlers} style={look}>
       {children}
     </button>
   );
-}
+});
 
 export default Button;

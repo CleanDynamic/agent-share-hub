@@ -12,6 +12,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { ReaderAttachmentStrip, MessageMetaLine } from "@/components/build/AttachmentStrip";
 import { Certainty } from "@/components/build/Certainty";
 import { ChangedText } from "@/components/build/ChangedText";
+import { MakingText } from "@/components/build/make/MakingText";
 import { CodeReader } from "@/components/build/CodeReader";
 import { PieceRecord } from "@/components/build/windowParts";
 import { TileCostLines } from "@/components/build/CostLines";
@@ -45,6 +46,7 @@ import { formatSize } from "@/lib/build/readerSteps";
 import { modelLabel } from "@/lib/models/registry";
 import { t } from "@/lib/theme/tokens";
 import { DM_MONO, FIGTREE } from "@/lib/theme/type";
+import { VALUE_SOURCE_COPY } from "@/lib/build/valueSource";
 import { ManualThumb } from "@/pages/site/compose/ManualThumb";
 import { NumberBadge } from "@/pages/site/compose/tileRecipes";
 import { OutputChip } from "@/pages/site/build/EdgeTabs";
@@ -245,7 +247,9 @@ function PromptBody({ s, step, ctx }: { s: Sizes; step: Step; ctx: StepCardConte
     <>
       {step.attachmentsAt === "after" ? null : strip}
       <WordsBox s={s} prompt>
-        <ChangedText text={step.text} changes={step.changes} />
+        <MakingText id={step.id} text={step.text}>
+          <ChangedText text={step.text} changes={step.changes} />
+        </MakingText>
       </WordsBox>
       {step.attachmentsAt === "after" ? strip : null}
       {defined}
@@ -255,6 +259,7 @@ function PromptBody({ s, step, ctx }: { s: Sizes; step: Step; ctx: StepCardConte
         </Came>
       ) : null}
       <GapsLine gaps={replyGapsOf(step)} />
+      {step.fromOutput && !subagentFactsIn(step) ? <p data-testid="step-from-output" style={{ fontFamily: FIGTREE, fontSize: 13, lineHeight: "20px", color: t.label, margin: 0 }}>{VALUE_SOURCE_COPY.fromOutput}</p> : null}
       {subagentFactsIn(step) ? <PromptFacts step={step} model={settings?.model || step.model} /> : null}
       {step.outputShape ? <ShapeRead shape={step.outputShape} /> : null}
       {step.changes?.length ? <p style={{ fontFamily: FIGTREE, fontSize: 13, lineHeight: "20px", color: t.label, margin: 0 }}>{changesLine(step.changes.length)}</p> : null}
@@ -339,7 +344,7 @@ function AgentBody({ s, step, ctx, parts }: { s: Sizes; step: Step; ctx: StepCar
         const instructions = work.instructions || work.rows.find((row) => row.key === "instructions")?.value;
         return (
           <>
-            {instructions ? <WordsBox s={s}>{instructions}</WordsBox> : null}
+            {instructions ? <WordsBox s={s}><MakingText id={step.id} text={instructions}>{instructions}</MakingText></WordsBox> : null}
             {starts ? (
               <Came s={s} label={STEP_VIEWER_COPY.trigger} testId="step-runs" note={starts.source}>
                 {starts.value}

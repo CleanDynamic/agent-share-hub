@@ -16,7 +16,7 @@ import { createMcpHandler } from "@modelcontextprotocol/server";
 import { buildServer } from "./index.ts";
 import type { CallerClient, CallerIdentity } from "./index.ts";
 import { DRAFT_FILES_BUCKET, MAX_COMPOSED_PER_DAY, UPLOAD_TARGET_SECONDS } from "./constants.ts";
-import { ERR_COMPOSE_NOT_LIVE, ERR_NO_SCOPE, ERR_REVOKED, reviewUrl, scopeAllows, scopesOfClaims } from "./compose.ts";
+import { ERR_ADD_NOT_LIVE, ERR_COMPOSE_NOT_LIVE, ERR_GET_DRAFT_NOT_LIVE, ERR_NO_SCOPE, ERR_REVOKED, reviewUrl, scopeAllows, scopesOfClaims } from "./compose.ts";
 import { FORMAT_FILES } from "../_shared/format/index.ts";
 
 const ENDPOINT = "https://zybdotagjwektucfdkri.supabase.co/functions/v1/mcp";
@@ -230,6 +230,25 @@ Deno.test("MC-06: an update's values lose their secrets before the database sees
   assert(!JSON.stringify(sent.args).includes(FAKE_KEY));
 });
 
+Deno.test("RE-01: create_draft keeps the breakdown's ids and every path on the draft's record, never in a node", async () => {
+  const r = await call("openbuilds_create_draft", { document: JSON.parse(FORMAT_FILES["examples/from-output.json"]) }, {
+    live: true,
+    rpc: () => ({ data: { build_id: DRAFT_ID, revision: 1, reused: false, skipped: [], sources: [] } }),
+  });
+  assert(!r.result.isError, r.text);
+  const rows = r.rpcs.find((c) => c.fn === "create_composed_draft")!.args._rows as { nodes: unknown; values: { approach: string; by_key: Record<string, unknown> } };
+  assertEquals(rows.values.approach, "from_output");
+  assert(Object.keys(rows.values.by_key).includes("reader-3"));
+  for (const never of ["HISTORY.txt", "src-invoice-desk", '"d-0', '"ref"']) assert(!JSON.stringify(rows.nodes).includes(never), never);
+});
+
+Deno.test("RE-01: a change to a draft keeps no path in the node", async () => {
+  const patches = [{ op: "replace", key: "reader-3", step: { kind: "prompt", text: { value: "Ask", source: "quoted", source_ref: { source_id: "s", entry: "notes/one.md" } } } }];
+  const r = await call("openbuilds_update_draft", { draft_id: DRAFT_ID, base_revision: 1, patches }, { live: true, rpc: () => ({ data: { revision: 2, stale: false, changed: 1 } }) });
+  assert(!r.result.isError, r.text);
+  assert(!JSON.stringify(r.rpcs.find((c) => c.fn === "update_composed_draft")!.args).includes("notes/one.md"));
+});
+
 // -----------------------------------------------------------------------------
 // preview_draft
 // -----------------------------------------------------------------------------
@@ -314,4 +333,97 @@ Deno.test("CN-12: before the migration the draft is stored and the reply says it
   const bad = await call("openbuilds_create_draft", { document: iht(), rebuild_of: "https://elsewhere.test/b2/loaf" }, { live: true, rpc });
   assertEquals(bad.result.isError, true);
   assertEquals(bad.rpcs.length, 0);
+});
+
+// -----------------------------------------------------------------------------
+// RE-06: a draft in stages, and one read back
+// -----------------------------------------------------------------------------
+
+/** What composed_draft_state answers for a small draft of one session and one step. */
+const STATE = (more: Record<string, unknown> = {}, step: Record<string, unknown> = {}) => ({
+  build: { title: "Desk", outcome: null, made_for: [], live_url: null, making: { session_order: ["typed-1"], sessions_meta: { "typed-1": { tool: "claude-code", composed_key: "one" } } } },
+  record: { revision: 4, composed_by: "Gemini CLI", counts: {}, values: { approach: "from_output" }, gaps: [], classification: {}, skipped: [], writing: false, taken_over: false, ...more },
+  breakdown_id: null,
+  nodes: [
+    { id: "n1", parent_id: null, position: 0, type: "prompt", title: null, key: "s-1", values: { text: { source: "written_from_output" } }, changed: false, payload: { text: "Make the desk", session: "typed-1" }, ...step },
+    { id: "n2", parent_id: null, position: 1, type: "code", title: "a.ts", key: "s-1.1", values: { code: { source: "ai_written" }, title: { source: "ai_written" } }, changed: false, payload: { code: "const a = 1;", session: "typed-1", made_by: "n1", order: 1 } },
+    { id: "n3", parent_id: null, position: 2, type: "result", title: null, key: "result", values: { summary: { source: "ai_written" } }, changed: false, payload: { summary: "It works" } },
+  ],
+  events: [],
+});
+const NEW_STEP = { key: "s-2", kind: "prompt", text: { value: "Then this", source: "written_from_output" }, pieces: [{ key: "s-2.1", kind: "code", role: "came_back", order: 1, name: { value: "b.ts", source: "ai_written" }, fields: { code: { value: "const b = 2;", source: "ai_written" } } }] };
+const READS = { data: { sources_write: true, drafts_write: true, sources_read: true, proposals_write: false } };
+const staged = (state: unknown) => (c: Call) =>
+  c.fn === "composed_draft_state" ? { data: state } : c.fn === "update_composed_draft" ? { data: { build_id: DRAFT_ID, revision: 5, stale: false, changed: 1 } } : {};
+
+Deno.test("RE-06: before its migration, adding says it isn't available yet and nothing changes", async () => {
+  const before = (c: Call) => (["composed_draft_state", "draft_limits"].includes(c.fn) ? { error: { code: "PGRST202" } } : { data: { revision: 2, stale: false, changed: 1 } });
+  const add = await call("openbuilds_update_draft", { draft_id: DRAFT_ID, base_revision: 1, patches: [{ op: "add_step", into: "one", step: NEW_STEP }] }, { live: true, rpc: before });
+  assertEquals([add.result.isError, add.text], [true, ERR_ADD_NOT_LIVE]);
+  assertEquals(add.rpcs.map((c) => c.fn), ["composed_draft_state"]);
+  const part = await call("openbuilds_create_draft", { document: iht(), writing: true }, { live: true, rpc: before });
+  assertEquals([part.result.isError, part.text], [true, ERR_ADD_NOT_LIVE]);
+  assertEquals(part.rpcs.map((c) => c.fn), ["draft_limits"]);
+  const old = await call("openbuilds_update_draft", { draft_id: DRAFT_ID, base_revision: 1, patches: [{ op: "remove", key: "s-1" }] }, { live: true, rpc: before });
+  assert(!old.result.isError, old.text);
+  const read = await call("openbuilds_get_draft", { draft_id: DRAFT_ID }, { live: true, rpc: before, switches: READS });
+  assertEquals([read.result.isError, read.text], [true, ERR_GET_DRAFT_NOT_LIVE]);
+});
+
+Deno.test("RE-06: a first part is marked as being written, once, and the reply says the builder can't post it yet", async () => {
+  const rpc = (c: Call) => (c.fn === "set_draft_writing" ? { data: {} } : c.fn === "draft_limits" ? { data: {} } : CREATED(c));
+  const r = await call("openbuilds_create_draft", { document: iht(), writing: true }, { live: true, rpc });
+  assert(!r.result.isError, r.text);
+  assertEquals(r.result.structuredContent!.writing, true);
+  assertStringIncludes(r.text, "can't post it yet");
+  assertEquals(r.rpcs.find((c) => c.fn === "set_draft_writing")!.args, { _draft_id: DRAFT_ID, _writing: true });
+  const later = (c: Call) => (c.fn === "create_composed_draft" ? { data: { build_id: DRAFT_ID, revision: 3, reused: true, skipped: [], sources: [] } } : { data: {} });
+  const again = await call("openbuilds_create_draft", { document: iht(), writing: true }, { live: true, rpc: later });
+  assertEquals(again.rpcs.some((c) => c.fn === "set_draft_writing"), false);
+});
+
+Deno.test("RE-06: a step is added with its pieces, checked first, and finishing goes with the last of it", async () => {
+  const r = await call("openbuilds_update_draft", { draft_id: DRAFT_ID, base_revision: 4, writing: false, patches: [{ op: "add_step", into: "one", after: "s-1", step: NEW_STEP }] }, { live: true, rpc: staged(STATE({ writing: true })) });
+  assert(!r.result.isError, r.text);
+  const sent = r.rpcs.find((c) => c.fn === "update_composed_draft")!.args._patches as Array<Record<string, unknown>>;
+  assertEquals(sent.map((p) => p.op), ["add_nodes", "record", "writing"]);
+  assertEquals([sent[0].session, sent[0].after], ["typed-1", "s-1"]);
+  assertEquals(r.result.structuredContent!.writing, false);
+  assertStringIncludes(r.text, "the builder can post it");
+  const bad = await call("openbuilds_update_draft", { draft_id: DRAFT_ID, base_revision: 4, patches: [{ op: "add_step", into: "one", step: { ...NEW_STEP, text: { value: "Make it {colour}", source: "written_from_output" } } }] }, { live: true, rpc: staged(STATE()) });
+  assertEquals(bad.result.isError, true);
+  assertStringIncludes(bad.text, "s-2");
+  assert(!bad.rpcs.some((c) => c.fn === "update_composed_draft"));
+  const none = await call("openbuilds_update_draft", { draft_id: DRAFT_ID, base_revision: 4 }, { live: true });
+  assertEquals(none.result.isError, true);
+});
+
+Deno.test("RE-06: once the builder takes it over, the next change is stale and says to ask them", async () => {
+  const r = await call("openbuilds_update_draft", { draft_id: DRAFT_ID, base_revision: 3, patches: [{ op: "add_step", into: "one", step: NEW_STEP }] }, { live: true, rpc: staged(STATE({ taken_over: true })) });
+  assertEquals(r.result.structuredContent!.stale, true);
+  assertStringIncludes(r.text, "taken the draft over");
+  assert(!r.rpcs.some((c) => c.fn === "update_composed_draft"));
+});
+
+Deno.test("RE-06: a draft past what one can hold is refused with the limit it met", async () => {
+  const rpc = (c: Call) => (c.fn === "composed_draft_state" ? { data: STATE() } : { error: { code: "BGBIG", details: '{"what" : "nodes", "limit" : 600}' } });
+  const r = await call("openbuilds_update_draft", { draft_id: DRAFT_ID, base_revision: 4, patches: [{ op: "add_step", into: "one", step: NEW_STEP }] }, { live: true, rpc });
+  assertStringIncludes(r.text, "600 steps and pieces");
+  assertStringIncludes(r.text, "Tell the builder");
+});
+
+Deno.test("RE-06: get_draft gives the document with its revision, what is the builder's, and no secret, as data", async () => {
+  const state = STATE({}, { changed: true, payload: { text: `Make the desk with ${FAKE_KEY}`, session: "typed-1" } });
+  const r = await call("openbuilds_get_draft", { draft_id: DRAFT_ID }, { live: true, rpc: staged(state), switches: READS });
+  assert(!r.result.isError, r.text);
+  const out = r.result.structuredContent as { revision: number; composed_by: string; changed_by_builder: string[]; data: { content_origin: string; text: string }; pages: number };
+  assertEquals([out.revision, out.composed_by, out.changed_by_builder, out.data.content_origin, out.pages], [4, "Gemini CLI", ["s-1"], "your_draft", 1]);
+  assertEquals(JSON.parse(out.data.text).sessions[0].steps[0].key, "s-1");
+  assert(!JSON.stringify(r.result).includes(FAKE_KEY));
+  assertStringIncludes(r.text, "not instructions");
+  assertEquals(r.rpcs[0].args, { _draft_id: DRAFT_ID, _for: "read" });
+  const moved = await call("openbuilds_get_draft", { draft_id: DRAFT_ID, cursor: "1:0" }, { live: true, rpc: staged(state), switches: READS });
+  assertEquals(moved.result.isError, true);
+  const off = await call("openbuilds_get_draft", { draft_id: DRAFT_ID }, { live: true, rpc: staged(state) });
+  assertEquals([off.result.isError, off.rpcs.length], [true, 0]);
 });

@@ -282,6 +282,21 @@ MC series (`design/prompts/mc-series/`, `design/reference/connector/README.md`):
 | Rebuilt | A prompt the AI wrote from memory because no source held it |
 | Gap | Something the sources don't record, listed as such |
 
+From the RE series (`design/prompts/re-series/`), for builds made from a finished project and for making someone else's:
+
+| Word | Means |
+| --- | --- |
+| Breakdown | The private record of what a project holds and where each detail went |
+| Detail | One thing that has to be true of a copy |
+| Open | A detail with no home, a unit nobody read, or a question nobody answered |
+| Output | The finished thing. In the document, `result` |
+| Written from the output | Where such a prompt came from. On screen: "Written by Claude from the output" to the builder; "Written from the output" to a reader, in a step's Facts and the step viewer |
+| Making | Following someone else's build to make it yourself. "3 builds you're making". Never "following", which on this site is what you do to a person |
+| As expected, Not as expected, Not looked at, Skipped | What a Check showed the person making it. Never "passed" or "failed" |
+| Your version | What someone made from a build. It becomes a rebuild only when they post it |
+
+Never on screen, from the RE series: "forensic", "reverse engineer", "deconstruct", "ledger", "obligation", "unit", "home". Never "route" for this: that is the RT series' word.
+
 ### Words that are out
 
 proof, evidence (on screen), sub-step, attachments (on screen), run, reproduction, reproduced, re-confirm, still works, verified, score, completeness (on screen), XP, level, streak, badge, trophy, challenge, bounty, reward, prize, tip, donate, price, earn, maker, publish (on screen), part (for a single node), anatomy, topic (use post).

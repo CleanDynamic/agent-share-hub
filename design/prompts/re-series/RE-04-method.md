@@ -8,6 +8,8 @@ The centre of the series. It is writing: instructions a builder's AI follows, in
 
 Read `guide.md`, `style.md`, `COMPOSE_RULES` and `SERVER_INSTRUCTIONS`. List every sentence that says to quote only, never write a prompt, or keep things brief. Each needs "when recording what happened", or it will be obeyed here.
 
+**Decided, 28 December 2026.** The whole method is published: `from-output.md` and every pass text are versioned, human-readable and served with the format's other files, so nothing `openbuilds_next_pass` points to appears for the first time in a tool's answer. An AI reads it with `openbuilds_get_build_format`.
+
 ## Part 1: how to read
 
 `supabase/functions/_shared/format/from-output.md`, served like the other files, and the pass texts beside it as data the tools read. It opens with the README's surface and forensic examples, whole. Then, for every reading pass:

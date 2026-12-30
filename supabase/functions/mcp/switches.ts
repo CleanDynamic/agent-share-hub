@@ -55,9 +55,22 @@ export const TOOL_SWITCHES: Readonly<Record<string, readonly string[]>> = {
   openbuilds_create_draft: ["drafts:write"],
   openbuilds_update_draft: ["drafts:write"],
   openbuilds_preview_draft: ["drafts:write"],
+  // RE-03: a breakdown is made and read under Compose drafts by the tool that started it. The database asks any other of the
+  // builder's tools for Read your Sources too (breakdown_gate), and logs its reads.
+  openbuilds_start_breakdown: ["drafts:write"],
+  openbuilds_next_pass: ["drafts:write"],
+  openbuilds_record_findings: ["drafts:write"],
+  openbuilds_check_breakdown: ["drafts:write"],
+  openbuilds_get_breakdown: ["drafts:write"],
+  // RE-14: a making is kept and carried on under Compose drafts by the tool that started it; any other needs Read your Sources too (making_gate).
+  openbuilds_start_making: ["drafts:write"],
+  openbuilds_next_step: ["drafts:write"],
+  openbuilds_record_step: ["drafts:write"],
   openbuilds_list_my_work: ["sources:read", "drafts:write"],
   openbuilds_list_sources: ["sources:read"],
   openbuilds_get_source: ["sources:read"],
+  // RE-06: a draft's own words, so it is a read of the builder's material.
+  openbuilds_get_draft: ["sources:read"],
   openbuilds_group_sources: ["sources:read"],
   // MC-14: preparing needs Prepare posts and replies, and so does the inbox: notifications hold other people's words,
   // and reading them is there to prepare replies. Every inbox read is logged (public.log_source_read).

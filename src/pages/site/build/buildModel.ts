@@ -44,6 +44,7 @@ import {
 import { mapOf, partLabelsOf, sessionOrderOf, sessionsCollapsedOf, sessionsMetaOf, storedWorkstreamsOf, type Making, type MakingSession } from "@/lib/build/making";
 import type { PortableCost } from "@/lib/build/portable";
 import type { BuiltPiece } from "@/lib/build/placement";
+import type { MakeSource } from "@/components/build/make/MakeMenu";
 import type { CopyCredit } from "@/lib/build/credit";
 import type { NeedGroup, ReaderBuilt, ReaderMapData, ReaderResult, ReaderStep } from "@/lib/build/readerSteps";
 import { setupEntriesOf, type SetupEntry } from "@/lib/build/placement";
@@ -251,6 +252,19 @@ export interface BuildViewerView {
  * the page is the one it always was; present, The build and What you need take
  * the place of the anatomy, the part viewer and the timeline.
  */
+/** RE-13: the button and its choices, what they are part way through, and the step the viewer opens on when they make it here. */
+export interface MakeOnPage {
+  source: MakeSource;
+  /** "You're on step 4", in place of the button. */
+  now: string | null;
+  /** Under the button on a phone, where What you need is far below. */
+  line: string | null;
+  /** Making it on the page: opens the viewer on this step each time `n` goes up. */
+  open: { stepId: string; n: number } | null;
+  /** The viewer has closed. */
+  onClosed: () => void;
+}
+
 export interface BuildStepsView {
   /** AG-07: the build's tiles, for an agent's window. Absent: it says what its step says. */
   tree?: readonly NodeTree[];
@@ -296,6 +310,8 @@ export interface BuildStepsView {
   setup?: Readonly<Record<string, readonly SetupEntry[]>>;
   /** SW-05a Part 4: each setup item's read-only window: its sections and "Session 2 setup" in its place line. */
   setupItems?: readonly SetupItemView[];
+  /** RE-13: Make this with my AI, over What you need. Absent (a draft): not offered. */
+  make?: MakeOnPage;
   /** ST-04: what the step viewer reads. Given, a press on a step opens the viewer; absent, its window. */
   viewer?: StepViewerSource;
 }

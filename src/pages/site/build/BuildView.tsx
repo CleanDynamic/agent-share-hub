@@ -115,6 +115,7 @@ export interface BuildViewProps {
 }
 
 export { BOTTOM_ROW, BuildViewSkeleton, dropped, HERO_ROW, heroRow, bottomRow, MOCK_ROWS, ProofSkeleton } from "./BuildViewSkeleton";
+import { MakeThis } from "@/components/build/make/MakeThis";
 import { creditLine } from "@/lib/build/contributors";
 import { dropped, bottomRow, wide } from "./BuildViewSkeleton";
 import { PAGE_TITLE, WORK_TITLE } from "@/components/shell/PageHeader";
@@ -645,6 +646,14 @@ function ActionDock({
 export const COMPOSED_LINE_COPY = {
   composed: (line: ComposedLine): string => {
     const head = line.composedBy ? `Composed with ${line.composedBy}` : "Composed by a connected tool";
+    // RE-09: until the function says how the prompts came, the line doesn't either.
+    if (line.written === null) return head;
+    if (line.written > 0) {
+      if (line.quoted === 0 && line.rebuilt === 0) return `${head} · ${line.written === 1 ? "prompt" : "prompts"} written from the output`;
+      const kinds = ([[line.quoted, "quoted"], [line.written, "written from the output"], [line.rebuilt, "rebuilt"]] as const).filter(([n]) => n > 0);
+      return `${head} · ${kinds.map(([n, how], at) => `${at === 0 ? plural(n, "prompt", "prompts") : n} ${how}`).join(", ")}`;
+    }
+    if (line.approach === "from_output" && line.quoted === 0 && line.rebuilt === 0) return head;
     const from =
       line.sessions > 0
         ? ` from ${plural(line.sessions, "session", "sessions")}${line.tools > 0 ? ` in ${plural(line.tools, "tool", "tools")}` : ""}`
@@ -670,7 +679,7 @@ function plural(n: number, one: string, many: string): string {
 }
 
 /** MC-15: the composed line and the copied credit, under the builder. Nothing when there is neither. */
-function MadeFromLines({ composed, copiedFrom }: { composed?: ComposedLine | null; copiedFrom?: readonly ReuseSource[] }) {
+export function MadeFromLines({ composed, copiedFrom }: { composed?: ComposedLine | null; copiedFrom?: readonly ReuseSource[] }) {
   const line: CSSProperties = { ...text(13, 400, t.label), margin: "8px 0 0", maxWidth: 680, lineHeight: "16px", overflowWrap: "anywhere" };
   return (
     <>
@@ -871,6 +880,7 @@ function StepsNeed({ steps, details }: { steps: BuildStepsView; details?: readon
   const row = open ? steps.need.flatMap((group) => group.rows).find((candidate) => candidate.id === open) : undefined;
   return (
     <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 32 }}>
+      {steps.make ? <MakeThis make={steps.make} phone={false} /> : null}
       <NeedPanel view={steps} onOpenOther={setOpen} details={details} />
       <BeforeYouSendPanel
         steps={steps.steps}

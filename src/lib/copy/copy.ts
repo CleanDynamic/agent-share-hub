@@ -16,8 +16,10 @@ import { SITE_NAME } from "@/lib/site";
 /** What a failed region was showing, in the sentence "Couldn't load <thing>. Try again." */
 export type Thing =
   | "your drafts"
+  | "this breakdown"
   | "your sessions"
   | "your library"
+  | "the builds you're making"
   | "your collections"
   | "builds"
   | "this build"

@@ -9,6 +9,10 @@
 //   node openbuilds-local.mjs list   [--harness claude-code|codex|gemini-cli|all] [--project <text>] [--limit <n>] [--json]
 //   node openbuilds-local.mjs bundle <harness> <session-id> [--out <folder>] [--with-file-history]
 //                                    [--repo <folder> --include <file>...] [--json]
+//   node openbuilds-local.mjs units  --repo <folder> [--page <n>] [--changed] [--json]
+//
+// RE-05: `units` lists everything there is to read in a finished project, so a
+// file the builder's AI never opened stays open in its breakdown.
 //
 // WHAT IT NEVER DOES
 // - Reads outside the harness's own session folder and the folders the builder
@@ -16,8 +20,10 @@
 // - Bundles a session the builder did not name, or another session's files.
 // - Runs anything: there is no subprocess, no network and no evaluation here.
 //   It sends nothing; the builder's AI sends the bundle, after asking.
+// - Opens a file that holds keys, or follows a link out of the folder.
 // - Reads or reuses the harness's own sign-in, or changes its settings. It
-//   writes only into the bundle folder.
+//   writes only into the bundle folder, and for `units` one file beside it that
+//   remembers the last list's names and hashes.
 // - Writes a bundle when redaction fails, or when a last scan still finds a
 //   secret in what it would write.
 //
@@ -34,7 +40,7 @@ import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
-export const SCRIPT_VERSION = "1.0.0";
+export const SCRIPT_VERSION = "1.1.0";
 
 // >>> COPIED FROM supabase/functions (build.mjs). Do not edit by hand: run `node integrations/openbuilds-plugin/build.mjs`.
 // From supabase/functions/mcp/constants.ts.
@@ -1131,6 +1137,450 @@ export function bundleSession({ harness, id, out = null, withFileHistory = false
 }
 
 // -----------------------------------------------------------------------------
+// RE-05: everything there is to read in a finished project
+// -----------------------------------------------------------------------------
+// Every file of one folder the builder names, less what its .gitignore names,
+// its dependencies and what a build made, each as a unit of a breakdown
+// (supabase/functions/_shared/breakdown/types.ts). Files that hold keys are
+// counted and never opened. A link is never followed. Nothing is run: a
+// workflow, a notebook or a settings file is read for the names of what is in
+// it. What is left out is counted, by why, so nothing goes missing in silence.
+
+/** The most units a breakdown holds, and the longest name and key (supabase/functions/_shared/breakdown/limits.ts and mcp/index.ts; src/test/openbuildsUnits.test.ts reads them). */
+const MAX_BREAKDOWN_UNITS = 5_000;
+const MAX_UNIT_NAME_CHARS = 300;
+const MAX_AREA_CHARS = 80;
+const MAX_KEY_CHARS = 80;
+/** The most files looked at in one folder, and how deep. */
+const MAX_LISTED_FILES = 50_000;
+const MAX_FOLDER_DEPTH = 24;
+/** A longer text is listed and hashed, not looked through for keys. */
+const MAX_SCANNED_CHARS = 2_000_000;
+/** What one openbuilds_record_findings call carries, small enough to be shown whole. */
+const PAGE_UNITS = 100;
+const PAGE_CHARS = 24_000;
+/** A project this small is one area. A bigger one has about one for every forty files, at most ten: each is read for nine subjects. */
+const SMALL_PROJECT_UNITS = 30;
+const AREA_FILES = 40;
+const MAX_AREAS = 10;
+const TOP_AREA = "project";
+
+const LEFT_OUT = ["ignored", "dependency", "build", "history", "keys", "link_out", "link", "not_readable"];
+const LEFT_OUT_WORDS = {
+  ignored: "named by .gitignore",
+  dependency: "dependencies",
+  build: "made by a build",
+  history: "version history, which git log reads",
+  keys: "hold keys, not opened",
+  link_out: "links that lead out of the folder, refused",
+  link: "links to something already in the folder",
+  not_readable: "could not be read",
+};
+
+const DEPENDENCY_FOLDERS = new Set(["node_modules", "bower_components", "jspm_packages", "site-packages", "Pods", ".venv", ".yarn", ".pnpm-store", ".gradle"]);
+const BUILD_FOLDERS = new Set([".next", ".nuxt", ".svelte-kit", ".turbo", ".parcel-cache", ".cache", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".ipynb_checkpoints", ".terraform"]);
+/** Also the names of ordinary source folders, so only beside the file that says a build makes them. */
+const BUILD_BESIDE = { dist: null, build: null, out: null, coverage: null, target: ["Cargo.toml", "pom.xml"] };
+const MANIFESTS = ["package.json", "pyproject.toml", "setup.py", "build.gradle", "build.gradle.kts", "composer.json", "Gemfile"];
+
+/** A file that holds keys. An example of one holds only their names, and is read. */
+function holdsKeys(name) {
+  const n = name.toLowerCase();
+  if (/\.(example|sample|template|dist)$/.test(n)) return false;
+  return /^\.env(\..+)?$|^\.envrc$|^\.dev\.vars$|\.env$/.test(n) || /\.(pem|key|p12|pfx|jks|keystore|ppk|kdbx)$/.test(n)
+    || /^id_(rsa|dsa|ecdsa|ed25519)$/.test(n) || /^(\.npmrc|\.pypirc|\.netrc|_netrc|\.pgpass|\.htpasswd)$/.test(n)
+    || /^(client_secret|service[-_]?account|credential|secrets?)[^/]*\.(json|ya?ml|toml|ini|txt)$/.test(n);
+}
+
+/** One .gitignore's lines, as git reads them (gitignore(5)). `at` is the folder it is in, relative to the one listed. */
+export function ignoreRules(text, at = "") {
+  const rules = [];
+  for (const raw of text.replace(/^\uFEFF/, "").split(/\r?\n/)) {
+    let line = raw.replace(/(?<!\\)\s+$/, "");
+    if (!line || line.startsWith("#")) continue;
+    const keep = line.startsWith("!");
+    if (keep) line = line.slice(1);
+    const folder = line.endsWith("/");
+    if (folder) line = line.replace(/\/+$/, "");
+    const fixed = line.includes("/");
+    line = line.replace(/^\//, "");
+    if (!line) continue;
+    let re = "";
+    for (let i = 0; i < line.length; i += 1) {
+      const c = line[i];
+      if (c === "\\" && i + 1 < line.length) re += line[++i].replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+      else if (c === "*") {
+        if (line[i + 1] === "*" && (i === 0 || line[i - 1] === "/") && (i + 2 >= line.length || line[i + 2] === "/")) {
+          if (i + 2 >= line.length) re += ".+";
+          else re += "(?:.*/)?";
+          i += 2;
+        } else {
+          while (line[i + 1] === "*") i += 1;
+          re += "[^/]*";
+        }
+      } else if (c === "?") re += "[^/]";
+      else if (c === "[") {
+        const end = line.indexOf("]", i + 2);
+        if (end < 0) re += "\\[";
+        else {
+          re += `[${line.slice(i + 1, end).replace(/^!/, "^").replace(/\\/g, "\\\\").replace(/\[/g, "\\[")}]`;
+          i = end;
+        }
+      } else re += c.replace(/[.+^${}()|\]/]/g, "\\$&");
+    }
+    try {
+      rules.push({ at: at ? `${at}/` : "", keep, folder, re: new RegExp(`^${fixed ? "" : "(?:.*/)?"}${re}$`) });
+    } catch {
+      // A line git would not match either.
+    }
+  }
+  return rules;
+}
+
+/** The last rule that names a path decides. */
+function ignored(rules, path, isFolder) {
+  for (let i = rules.length - 1; i >= 0; i -= 1) {
+    const r = rules[i];
+    if ((r.folder && !isFolder) || !path.startsWith(r.at)) continue;
+    if (r.re.test(path.slice(r.at.length))) return !r.keep;
+  }
+  return false;
+}
+
+/** Every file of the folder, and what was left out. */
+function listFolder(root) {
+  const files = [];
+  const left = Object.fromEntries(LEFT_OUT.map((why) => [why, { files: 0, folders: 0, names: [] }]));
+  const bounds = { files: false, depth: 0 };
+  const leave = (why, name, folder) => {
+    left[why][folder ? "folders" : "files"] += 1;
+    if (left[why].names.length < 20) left[why].names.push(clip(redactSecrets(folder ? `${name}/` : name).text, MAX_UNIT_NAME_CHARS));
+  };
+  const visit = (dir, at, rules, depth) => {
+    let entries;
+    try {
+      entries = readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    } catch {
+      return leave("not_readable", at || ".", true);
+    }
+    const here = new Set(entries.map((e) => e.name));
+    if (entries.some((e) => e.name === ".gitignore" && e.isFile())) {
+      try {
+        rules = [...rules, ...ignoreRules(readText(root, join(dir, ".gitignore")), at)];
+      } catch {
+        // It is listed below, and its rules are not known.
+      }
+    }
+    for (const entry of entries) {
+      if (files.length >= MAX_LISTED_FILES) {
+        bounds.files = true;
+        return undefined;
+      }
+      const path = join(dir, entry.name);
+      const name = at ? `${at}/${entry.name}` : entry.name;
+      if (entry.isSymbolicLink()) leave(isInside(root, path) ? "link" : "link_out", name, false);
+      else if (/^\.(git|hg|svn)$/.test(entry.name)) leave("history", name, entry.isDirectory());
+      else if (entry.isDirectory()) {
+        const besides = Object.hasOwn(BUILD_BESIDE, entry.name) ? (BUILD_BESIDE[entry.name] ?? MANIFESTS) : [];
+        if (DEPENDENCY_FOLDERS.has(entry.name) || (entry.name === "venv" && existsSync(join(path, "pyvenv.cfg")))
+          || (entry.name === "vendor" && ["modules.txt", "autoload.php", "bundle"].some((f) => existsSync(join(path, f))))) leave("dependency", name, true);
+        else if (BUILD_FOLDERS.has(entry.name) || besides.some((f) => here.has(f))) leave("build", name, true);
+        else if (ignored(rules, name, true)) leave("ignored", name, true);
+        else if (depth >= MAX_FOLDER_DEPTH) bounds.depth += 1;
+        else visit(path, name, rules, depth + 1);
+      } else if (!entry.isFile()) leave("not_readable", name, false);
+      else if (holdsKeys(entry.name)) leave("keys", name, false);
+      else if (ignored(rules, name, false)) leave("ignored", name, false);
+      else files.push({ path, name });
+    }
+    return undefined;
+  };
+  visit(root, "", [], 0);
+  return { files, left, bounds };
+}
+
+const clip = (text, most) => (text.length > most ? `${text.slice(0, most - 1)}…` : text);
+const shortHash = (text) => sha256(text).slice(0, 10);
+
+/** A key made from the path alone, so the same file has the same key each time: `src/page/page.ts` is `src:page:page.ts`. */
+function unitKey(name, inside = null) {
+  const key = name.replace(/\//g, ":");
+  if (inside === null && /^[A-Za-z0-9][A-Za-z0-9._:-]*$/.test(key) && !name.includes(":") && key.length <= MAX_KEY_CHARS && redactSecrets(name).findings.length === 0) return key;
+  const last = redactSecrets(inside ?? name.split("/").pop()).text;
+  const words = `${inside === null ? "f" : "in"}-${last.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40)}`;
+  return `${words.replace(/-+$/, "")}-${shortHash(`${name}\u0000${inside ?? ""}`)}`;
+}
+
+const PICTURES = /\.(png|jpe?g|gif|webp|avif|svg|bmp|ico|heic|tiff?)$/i;
+/** Not text, and still something an AI or the builder can look at. */
+const LOOKED_AT = /\.(pdf|docx?|xlsx?|pptx?|od[tsp]|mp[34]|m4[av]|mov|webm|wav|ogg|flac)$/i;
+const GENERATED = /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?|deno\.lock|poetry\.lock|uv\.lock|Pipfile\.lock|Cargo\.lock|composer\.lock|Gemfile\.lock|go\.sum|flake\.lock|\.DS_Store|Thumbs\.db)$|\.min\.(js|css)$|\.(js|css|mjs|cjs)\.map$|\.tsbuildinfo$/;
+const HARNESS_FOLDER = /(^|\/)\.(claude|codex|gemini|cursor|opencode|agents|vscode)\//;
+
+/** What a file is to an AI tool, when it is one of those. */
+function toolFile(name, text) {
+  if (/(^|\/)SKILL\.md$/.test(name)) return "skill";
+  if (/(^|\/)agents?\/[^/]+\.(md|toml)$/.test(name) && (HARNESS_FOLDER.test(name) || /^---\r?\n[\s\S]*?^name:/m.test(text ?? ""))) return "agent";
+  if (HARNESS_FOLDER.test(name) && /\/commands\/.+\.(md|toml)$/.test(name)) return "command";
+  if (/(^|\/)(CLAUDE|AGENTS|GEMINI)(\.local)?\.md$|(^|\/)\.cursorrules$|\/\.?copilot-instructions\.md$/.test(name) || (HARNESS_FOLDER.test(name) && /\/rules\/.+\.(md|mdc)$/.test(name))) return "instructions";
+  if (/\.prompt(\.[a-z0-9]+)?$|\.prompty$/i.test(name) || /(^|\/)prompts?\/.+\.(md|txt|ya?ml|json|j2|jinja2?|hbs|mustache)$/i.test(name)) return "prompt";
+  return null;
+}
+
+/** A server's entry with what it is given left out: only the names. */
+const serverFacts = (server) => (isObj(server) ? Object.fromEntries(Object.entries(server).map(([k, v]) => [k, /^(env|headers|http_headers)$/i.test(k) && isObj(v) ? Object.keys(v).sort() : v])) : server);
+
+/** What a file holds that is read on its own: nodes, cells, servers, hooks. Names only; nothing is run. */
+function insideFile(name, text) {
+  const found = [];
+  const add = (kind, what, title, id, value) => found.push({ kind, what, title: String(title), id: String(id), sha256: sha256(JSON.stringify(value) ?? "") });
+  if (/(^|\/)\.codex\/config\.toml$/.test(name)) {
+    const servers = new Set([...text.matchAll(/^\s*\[mcp_servers\.(?:"([^"]+)"|([\w-]+))\]/gm)].map((m) => m[1] ?? m[2]));
+    for (const server of servers) add("other", "server", `MCP server ${server}`, `server ${server}`, server);
+    return found;
+  }
+  if (!/\.(json|ipynb)$/i.test(name)) return found;
+  let doc;
+  try {
+    doc = JSON.parse(text.replace(/^\uFEFF/, ""));
+  } catch {
+    return found;
+  }
+  if (!isObj(doc)) return found;
+  if (name.toLowerCase().endsWith(".ipynb") && Array.isArray(doc.cells)) {
+    doc.cells.forEach((cell, i) => {
+      if (isObj(cell)) add("section", "cell", `Cell ${i + 1}, ${cell.cell_type ?? "cell"}`, `cell ${cell.id ?? i + 1}`, { ...cell, execution_count: null });
+    });
+  } else if (Array.isArray(doc.nodes) && isObj(doc.connections)) {
+    // n8n: a node's name is its own in its workflow. Where it sits on the canvas isn't what it does.
+    for (const node of doc.nodes) if (isObj(node) && typeof node.name === "string") add("node", "node", node.name, `node ${node.name}`, { ...node, position: null });
+  } else if (Array.isArray(doc.nodes) && Array.isArray(doc.links) && doc.nodes.every((n) => isObj(n) && "id" in n && typeof n.type === "string")) {
+    for (const node of doc.nodes) add("node", "node", `${node.title ?? node.type} (${node.id})`, `node ${node.id}`, { ...node, pos: null, size: null });
+  } else {
+    const steps = Object.entries(doc);
+    if (steps.length > 0 && steps.every(([, n]) => isObj(n) && typeof n.class_type === "string" && isObj(n.inputs))) {
+      for (const [id, node] of steps) add("node", "node", `${node._meta?.title ?? node.class_type} (${id})`, `node ${id}`, node);
+    }
+    if (HARNESS_FOLDER.test(name) || /(^|\/)(\.?mcp|hooks)\.json$/.test(name)) {
+      const servers = isObj(doc.mcpServers) ? doc.mcpServers : isObj(doc.servers) ? doc.servers : {};
+      for (const [server, value] of Object.entries(servers)) add("other", "server", `MCP server ${server}`, `server ${server}`, serverFacts(value));
+      if (isObj(doc.hooks)) for (const [event, value] of Object.entries(doc.hooks)) add("other", "hook", `Hook on ${event}`, `hook ${event}`, value);
+    }
+  }
+  return found;
+}
+
+const inArea = (area, name) => area !== TOP_AREA && name.startsWith(`${area}/`);
+
+/** The folders that make good areas: one for a small project, at most ten for a big one, the largest split first. */
+function areasOf(names) {
+  if (names.length <= SMALL_PROJECT_UNITS) return [];
+  const folderAt = (name, depth) => {
+    const parts = name.split("/");
+    return parts.length > depth ? parts.slice(0, depth).join("/") : null;
+  };
+  const most = Math.min(MAX_AREAS, Math.max(2, Math.ceil(names.length / AREA_FILES)));
+  const areas = new Map();
+  const count = (folder) => folder && folder.length <= MAX_AREA_CHARS && redactSecrets(folder).findings.length === 0 && areas.set(folder, (areas.get(folder) ?? 0) + 1);
+  for (const name of names) count(folderAt(name, 1));
+  const whole = new Set();
+  while (areas.size + 1 < most) {
+    const [largest] = [...areas].filter(([a, n]) => n > SMALL_PROJECT_UNITS && !whole.has(a)).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
+    if (!largest) break;
+    const depth = largest[0].split("/").length + 1;
+    const inside = names.filter((n) => inArea(largest[0], n));
+    const next = new Map();
+    for (const n of inside) {
+      const folder = folderAt(n, depth) ?? largest[0];
+      if (folder.length <= MAX_AREA_CHARS) next.set(folder, (next.get(folder) ?? 0) + 1);
+    }
+    whole.add(largest[0]);
+    // The largest of its folders, as many as there is room for. The rest stay in it.
+    const room = most - 1 - areas.size;
+    const taken = [...next].filter(([a]) => a !== largest[0]).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, room);
+    if (taken.length === 0) continue;
+    for (const [a, n] of taken) areas.set(a, n);
+    const rest = inside.length - taken.reduce((sum, [, n]) => sum + n, 0);
+    if (rest > 0) areas.set(largest[0], rest);
+    else areas.delete(largest[0]);
+  }
+  return [...areas].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, most - 1).map(([a]) => a);
+}
+
+/** The nearest area a file is in. */
+const areaFor = (areas, name) => areas.filter((a) => inArea(a, name)).sort((a, b) => b.length - a.length)[0] ?? TOP_AREA;
+
+/** Where the last list of a folder is remembered, so the next can say what changed: this computer's temporary folder. */
+const lastListPath = (root) => join(tmpdir(), "openbuilds", `units-${shortHash(root)}.json`);
+
+function lastList(root) {
+  try {
+    const last = JSON.parse(readFileSync(lastListPath(root), "utf8"));
+    return isObj(last) && last.version === 1 && isObj(last.units) && Array.isArray(last.areas) ? last : null;
+  } catch {
+    return null;
+  }
+}
+
+function rememberList(root, list) {
+  const target = lastListPath(root);
+  const staging = `${target}.partial-${process.pid}`;
+  try {
+    mkdirSync(dirname(target), { recursive: true });
+    rmSync(staging, { force: true });
+    writeFileSync(staging, JSON.stringify(list), { mode: 0o600, flag: "wx" });
+    renameSync(staging, target);
+    return true;
+  } catch {
+    rmSync(staging, { force: true });
+    return false;
+  }
+}
+
+/** Every unit of a folder the builder named, what was left out and why, and what changed since the last list. */
+export function listUnits({ repo }) {
+  let root;
+  try {
+    root = realpathSync(resolve(repo));
+    if (!lstatSync(root).isDirectory()) throw new Error("not a folder");
+  } catch {
+    throw new UsageError(`${repo} is not a folder on this computer.`);
+  }
+  if (isInside(root, homedir())) throw new UsageError("That folder holds everything of yours, not one project. Name the project's own folder.");
+
+  const { files, left, bounds } = listFolder(root);
+  const last = lastList(root);
+  const areas = last?.areas.filter((a) => typeof a === "string") ?? areasOf(files.map((f) => f.name));
+  const units = [];
+  const inside = [];
+  const secrets = [];
+  const said = [];
+  let bytes = 0;
+  let notHashed = 0;
+  let notScanned = 0;
+
+  for (const file of files) {
+    let data = null;
+    let size = 0;
+    try {
+      size = statSync(file.path).size;
+      if (size <= MAX_ENTRY_BYTES) data = readFileSync(file.path);
+    } catch {
+      left.not_readable.files += 1;
+      if (left.not_readable.names.length < 20) left.not_readable.names.push(clip(redactSecrets(file.name).text, MAX_UNIT_NAME_CHARS));
+      continue;
+    }
+    bytes += size;
+    const text = data ? asText(data) : null;
+    const what = toolFile(file.name, text);
+    const area = areaFor(areas, file.name);
+    const name = clip(redactSecrets(file.name).text, MAX_UNIT_NAME_CHARS);
+    const unit = { key: unitKey(file.name), area, kind: what === "agent" ? "agent" : "file", name, sha256: data ? sha256(data) : null, size };
+    if (what) unit.what = what;
+    if (GENERATED.test(file.name)) Object.assign(unit, { state: "set_aside", reason: "generated" });
+    else if (data && text === null && !PICTURES.test(file.name) && !LOOKED_AT.test(file.name)) Object.assign(unit, { state: "set_aside", reason: "binary" });
+    units.push(unit);
+    if (!data) notHashed += 1;
+    if (text === null || unit.state) continue;
+    if (text.length > MAX_SCANNED_CHARS) notScanned += 1;
+    else {
+      const tally = new Map();
+      try {
+        addFindings(tally, redactEntry(file.name, text).findings);
+      } catch (error) {
+        // A key used as a name in JSON. Counting is enough here: nothing of the file is written anywhere.
+        if (!(error instanceof RedactionError)) throw error;
+        addFindings(tally, redactSecrets(text).findings);
+      }
+      if (tally.size > 0) secrets.push({ key: unit.key, name, findings: orderedFindings(tally) });
+    }
+    for (const part of insideFile(file.name, text)) {
+      const title = redactSecrets(part.title.replace(/\s+/g, " ").trim()).text;
+      inside.push({ key: unitKey(file.name, part.id), area, kind: part.kind, name: `${clip(name, 180)} · ${clip(title, 110)}`, sha256: part.sha256, what: part.what, in: unit.key });
+    }
+  }
+
+  // Two parts of one file with one id: the first keeps it, and the rest are told apart by where they come.
+  const seen = new Map();
+  for (const unit of inside) {
+    const n = (seen.get(unit.key) ?? 0) + 1;
+    seen.set(unit.key, n);
+    if (n > 1) unit.key = `${unit.key}-${n}`;
+  }
+
+  const all = [...units, ...inside];
+  if (all.length > MAX_BREAKDOWN_UNITS) said.push(`${fmtCount(all.length - MAX_BREAKDOWN_UNITS)} of ${fmtCount(all.length)} aren't listed: a breakdown holds ${fmtCount(MAX_BREAKDOWN_UNITS)}. Name a smaller folder.`);
+  if (bounds.files) said.push(`Listing stopped at ${fmtCount(MAX_LISTED_FILES)} files. Name a smaller folder.`);
+  if (bounds.depth > 0) said.push(`${fmtCount(bounds.depth)} folder${bounds.depth === 1 ? "" : "s"} more than ${MAX_FOLDER_DEPTH} deep ${bounds.depth === 1 ? "wasn't" : "weren't"} looked in.`);
+  if (notHashed > 0) said.push(`${fmtCount(notHashed)} file${notHashed === 1 ? "" : "s"} over 20 MiB ${notHashed === 1 ? "was" : "were"} listed and not opened, so a change in ${notHashed === 1 ? "it" : "them"} isn't noticed.`);
+  if (notScanned > 0) said.push(`${fmtCount(notScanned)} long file${notScanned === 1 ? " wasn't" : "s weren't"} looked through for keys.`);
+  const listed = all.slice(0, MAX_BREAKDOWN_UNITS);
+
+  // What changed. Run again with nothing changed, the last answer stands, so every page says the same.
+  const now = Object.fromEntries(listed.map((u) => [u.key, { sha256: u.sha256, name: u.name, area: u.area }]));
+  let changes = {};
+  let gone = [];
+  let since = null;
+  if (last) {
+    const before = last.units;
+    const same = Object.keys(before).length === listed.length && listed.every((u) => before[u.key] && before[u.key].sha256 === u.sha256);
+    if (same) ({ changes = {}, gone = [], since = null } = last);
+    else {
+      since = last.made_at;
+      changes = Object.fromEntries(listed.flatMap((u) => (!before[u.key] ? [[u.key, "new"]] : before[u.key].sha256 !== u.sha256 ? [[u.key, "changed"]] : [])));
+      gone = Object.entries(before).filter(([key]) => !now[key]).map(([key, u]) => ({ key, name: u.name }));
+    }
+  }
+  for (const unit of listed) if (changes[unit.key]) unit.change = changes[unit.key];
+  const madeAt = new Date().toISOString();
+  if (!rememberList(root, { version: 1, made_at: madeAt, areas, units: now, changes, gone, since })) said.push("This list couldn't be remembered, so the next one won't say what changed.");
+
+  // Sessions that ran in this folder. The path a log gives is compared, never followed.
+  const roots = [root, resolve(repo)];
+  const here = (project) => typeof project === "string" && roots.some((r) => project === r || project.startsWith(r + sep));
+  const sessions = listSessions({ limit: Infinity }).sessions.filter((s) => here(s.project));
+
+  const perArea = new Map();
+  for (const unit of listed) perArea.set(unit.area, (perArea.get(unit.area) ?? 0) + 1);
+  return {
+    format: "openbuilds-units",
+    version: 1,
+    folder: basename(root),
+    made_at: madeAt,
+    since,
+    files: units.length,
+    inside: inside.length,
+    bytes,
+    areas: [...perArea].map(([area, n]) => ({ area, units: n })),
+    units: listed,
+    gone,
+    left_out: Object.fromEntries(Object.entries(left).filter(([, l]) => l.files + l.folders > 0)),
+    secrets,
+    sessions,
+    bounds: said,
+  };
+}
+
+/** The units as openbuilds_record_findings takes them, a call's worth at a time. */
+export function unitPages(list, onlyChanged = false) {
+  const pages = [];
+  let chars = Infinity;
+  for (const unit of list.units) {
+    if (onlyChanged && !unit.change) continue;
+    const { key, area, kind, name, sha256: hash, state, reason } = unit;
+    const row = { key, area, kind, name, ...(hash && { sha256: hash }), ...(state && { state, reason }) };
+    const size = JSON.stringify(row).length + 1;
+    if (chars + size > PAGE_CHARS || pages[pages.length - 1].length >= PAGE_UNITS) {
+      pages.push([]);
+      chars = 0;
+    }
+    pages[pages.length - 1].push(row);
+    chars += size;
+  }
+  return pages;
+}
+
+// -----------------------------------------------------------------------------
 // Errors that say what to do, and never quote content
 // -----------------------------------------------------------------------------
 
@@ -1156,7 +1606,7 @@ function parseArgs(argv) {
       continue;
     }
     const name = a.slice(2);
-    if (name === "json" || name === "with-file-history" || name === "help") {
+    if (name === "json" || name === "with-file-history" || name === "changed" || name === "help") {
       flags[name] = true;
       continue;
     }
@@ -1169,10 +1619,11 @@ function parseArgs(argv) {
   return { positional, flags };
 }
 
-const HELP = `openbuilds-local.mjs ${SCRIPT_VERSION}: find coding sessions on this computer and bundle one, secrets removed.
+const HELP = `openbuilds-local.mjs ${SCRIPT_VERSION}: find coding sessions on this computer and bundle one, secrets removed; list everything in a finished project.
 
   list   [--harness claude-code|codex|gemini-cli|all] [--project <text>] [--limit <n>] [--json]
   bundle <harness> <session-id> [--out <folder>] [--with-file-history] [--repo <folder> --include <file>...] [--json]
+  units  --repo <folder> [--page <n>] [--changed] [--json]
 
 It reads only each harness's session folder and folders you name with --repo, and sends nothing.`;
 
@@ -1217,6 +1668,38 @@ function printBundle({ folder, manifest }) {
   return lines.join("\n");
 }
 
+function printUnits(list) {
+  const plural = (n, one, many = `${one}s`) => `${fmtCount(n)} ${n === 1 ? one : many}`;
+  const pages = unitPages(list).length;
+  const lines = [
+    `${plural(list.files, "file")}${list.inside > 0 ? ` and ${plural(list.inside, "thing")} inside them` : ""}, in ${plural(list.areas.length, "area")}`,
+    ...list.areas.map((a) => `  ${a.area}: ${fmtCount(a.units)}`),
+    ...(list.bounds.length > 0 ? ["", ...list.bounds] : []),
+  ];
+  const aside = list.units.filter((u) => u.state === "set_aside").length;
+  if (aside > 0) lines.push("", `${plural(aside, "of these is", "of these are")} suggested as set aside: lock files, and files that aren't text or pictures.`);
+  const left = Object.entries(list.left_out);
+  if (left.length > 0) {
+    lines.push("", "Left out:");
+    for (const [why, l] of left) {
+      const some = [l.folders > 0 && plural(l.folders, "folder"), l.files > 0 && plural(l.files, "file")].filter(Boolean).join(" and ");
+      lines.push(`  ${some}, ${LEFT_OUT_WORDS[why]}: ${l.names.slice(0, 8).join(", ")}${l.folders + l.files > 8 ? " and more" : ""}`);
+    }
+  }
+  if (list.secrets.length > 0) {
+    lines.push("", "Keys or passwords written in a file. Tell the builder where, so they can cancel them, and never record a value:");
+    for (const s of list.secrets.slice(0, 20)) lines.push(`  ${s.name}: ${s.findings.map((f) => `${f.count} ${f.kind}`).join(", ")}`);
+    if (list.secrets.length > 20) lines.push(`  and ${fmtCount(list.secrets.length - 20)} more files. --json lists them all.`);
+  }
+  if (list.since) {
+    const n = (change) => list.units.filter((u) => u.change === change).length;
+    lines.push("", `Since ${list.since.slice(0, 16).replace("T", " ")} UTC: ${fmtCount(n("new"))} new, ${fmtCount(n("changed"))} changed, ${fmtCount(list.gone.length)} gone${list.gone.length > 0 ? ` (${list.gone.slice(0, 8).map((g) => g.key).join(", ")}${list.gone.length > 8 ? " and more" : ""})` : ""}.`);
+  }
+  if (list.sessions.length > 0) lines.push("", `${plural(list.sessions.length, "past session")} ran in this folder. Use one only if the builder picks it:`, ...list.sessions.slice(0, 10).map((s) => `  ${LABEL[s.harness]} · ${String(s.date).slice(0, 10)} · ${s.id} · ${s.first_prompt ?? "(no prompt found)"}`));
+  lines.push("", `${plural(pages, "page")} for openbuilds_record_findings: --page 1${pages > 1 ? ` to --page ${pages}` : ""}. Nothing has been sent.`);
+  return lines.join("\n");
+}
+
 export function main(argv = process.argv.slice(2)) {
   const { positional, flags } = parseArgs(argv);
   const [command, ...rest] = positional;
@@ -1233,7 +1716,17 @@ export function main(argv = process.argv.slice(2)) {
     const result = bundleSession({ harness, id, out: flags.out ?? null, withFileHistory: Boolean(flags["with-file-history"]), repos: flags.repo, includes: flags.include });
     return { code: 0, text: flags.json ? JSON.stringify({ folder: result.folder, manifest: result.manifest }, null, 2) : printBundle(result) };
   }
-  throw new UsageError(`Unknown command "${command}". Use list or bundle.`);
+  if (command === "units") {
+    if (flags.repo.length !== 1) throw new UsageError("units needs one folder, named with --repo.");
+    const list = listUnits({ repo: flags.repo[0] });
+    if (flags.page === undefined) return { code: 0, text: flags.json ? JSON.stringify(list, null, 2) : printUnits(list) };
+    const pages = unitPages(list, Boolean(flags.changed));
+    const page = Number(flags.page);
+    if (pages.length === 0) return { code: 0, text: JSON.stringify({ page: 0, pages: 0, units: [] }) };
+    if (!Number.isInteger(page) || page < 1 || page > pages.length) throw new UsageError(`--page is a number from 1 to ${pages.length}.`);
+    return { code: 0, text: `{"page":${page},"pages":${pages.length},"units":[\n${pages[page - 1].map((u) => JSON.stringify(u)).join(",\n")}\n]}` };
+  }
+  throw new UsageError(`Unknown command "${command}". Use list, bundle or units.`);
 }
 
 const invokedDirectly = process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
@@ -1245,7 +1738,7 @@ if (invokedDirectly) {
   } catch (error) {
     // Only this script's own sentences reach the screen: never content, never a stack.
     const said = error instanceof UsageError || error instanceof RedactionError;
-    process.stderr.write(`${said ? error.message : "Something went wrong reading that session. Nothing was bundled or sent."}\n`);
+    process.stderr.write(`${said ? error.message : "Something went wrong. Nothing was bundled or sent."}\n`);
     process.exitCode = 1;
   }
 }

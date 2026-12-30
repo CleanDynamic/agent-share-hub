@@ -250,6 +250,8 @@ export interface LibraryAddress {
   tab: string;
   item: string | null;
   collection: string | null;
+  /** RE-12: the build being made whose panel is open. */
+  making: string | null;
 }
 
 export function readAddress(params: URLSearchParams): LibraryAddress {
@@ -259,6 +261,7 @@ export function readAddress(params: URLSearchParams): LibraryAddress {
     tab: params.get("tab") ?? "all",
     item: params.get("item"),
     collection: params.get("collection"),
+    making: params.get("making"),
   };
 }
 
@@ -273,6 +276,7 @@ export function addressSearch(params: URLSearchParams, next: Partial<LibraryAddr
   if (next.kind !== undefined || next.collection !== undefined) {
     search.delete("tab");
     search.delete("item");
+    search.delete("making");
   }
   if (next.kind !== undefined) search.delete("collection");
   set("kind", next.kind, "all");
@@ -280,6 +284,10 @@ export function addressSearch(params: URLSearchParams, next: Partial<LibraryAddr
   if (next.tab !== undefined) search.delete("item");
   set("tab", next.tab, "all");
   set("item", next.item);
+  set("making", next.making);
+  // One thing is selected at a time.
+  if (next.item) search.delete("making");
+  if (next.making) search.delete("item");
   return search;
 }
 

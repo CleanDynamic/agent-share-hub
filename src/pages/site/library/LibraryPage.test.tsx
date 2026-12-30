@@ -74,6 +74,19 @@ vi.mock("@/lib/library/savedItems", async (importOriginal) => ({
   savedItemsByIds: (...args: unknown[]) => savedItemsByIds(...args),
 }));
 
+/* RE-12: what they are making. */
+const listMakings = vi.fn();
+const readMaking = vi.fn();
+const setMaking = vi.fn();
+const readStepCopies = vi.fn();
+vi.mock("@/lib/making/makings", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/making/makings")>()),
+  listMakings: () => listMakings(),
+  readMaking: (id: string) => readMaking(id),
+  setMaking: (...args: unknown[]) => setMaking(...args),
+  readStepCopies: (...args: unknown[]) => readStepCopies(...args),
+}));
+
 import LibraryPage from "./LibraryPage";
 import type { GalleryBuild } from "@/lib/build";
 import type { BuildCollection } from "@/lib/library";
@@ -164,6 +177,7 @@ beforeEach(() => {
   updateSavedItemNote.mockResolvedValue(undefined);
   unsaveItem.mockResolvedValue(undefined);
   saveItem.mockResolvedValue(undefined);
+  listMakings.mockResolvedValue([]);
 });
 
 function kept(n: number, over: Record<string, unknown> = {}) {

@@ -8,7 +8,7 @@ import { buildExport, CAP, fileName, FORMAT, NEVER, SOURCES, waitSentence, type 
 
 type Row = Record<string, unknown>;
 
-function fakeClient(tables: Record<string, Row[]>, opts: { failing?: string[]; signed?: boolean } = {}): ReadClient & { calls: { table: string; columns: string }[] } {
+function fakeClient(tables: Record<string, Row[]>, opts: { failing?: string[]; missing?: string[]; signed?: boolean } = {}): ReadClient & { calls: { table: string; columns: string }[] } {
   const calls: { table: string; columns: string }[] = [];
   return {
     calls,
@@ -29,6 +29,7 @@ function fakeClient(tables: Record<string, Row[]>, opts: { failing?: string[]; s
               return chain;
             },
             limit(n: number) {
+              if (opts.missing?.includes(table)) return Promise.resolve({ data: null, error: { code: "PGRST205", message: "no table" } });
               if (opts.failing?.includes(table)) return Promise.resolve({ data: null, error: { message: "boom" } });
               const rows = (tables[table] ?? [])
                 .filter((row) => eqs.every(([c, v]) => row[c] === v) && neqs.every(([c, v]) => row[c] !== v))
@@ -119,9 +120,13 @@ describe("the export", () => {
     expect(SOURCES.map((s) => s.key)).toEqual([
       "profile", "builds", "drafts", "topics_and_replies", "post_work", "reposts", "build_likes", "entry_likes", "follows", "followers",
       "saves", "build_saves", "collections", "comments", "comment_work", "messages_sent", "thread_memberships", "notifications", "reports_made", "legal_acceptances",
+      "breakdowns", "breakdown_units", "breakdown_details", "breakdown_questions",
+      "makings", "making_steps",
     ]);
     const dropped = ["post_reactions", "build_reproductions", "user_progress", "bounties", "bounty_responses", "solutions", "request_claims", "request_offers"];
     for (const source of SOURCES) expect(dropped, source.key).not.toContain(source.table);
+    // RE-12: a step's copy is its builder's words.
+    expect(SOURCES.find((s) => s.key === "making_steps")?.columns.split(", ")).not.toContain("step");
     expect(SOURCES.find((s) => s.key === "profile")?.columns.split(",").map((c) => c.trim())).not.toContain("level");
   });
 
@@ -144,8 +149,12 @@ describe("the export", () => {
       { table: "build_nodes", columns: ["id", "build_id", "type", "title", "position", "note", "payload", "is_gap", "created_at", "updated_at"] },
       { table: "build_media", columns: ["id", "build_id", "bucket", "path", "mime", "bytes", "caption", "created_at"] },
     ];
+    // RE-02, RE-12: a newer table is in its migration until the types are made again.
+    const migration = ["20270116120000_re02_breakdowns.sql", "20270120120000_re12_makings.sql"].map((file) => readFileSync(`supabase/migrations/${file}`, "utf8")).join("\n");
+    const newColumns = (table: string) => [...(migration.match(new RegExp(`TABLE IF NOT EXISTS public\\.${table} \\(\\n([\\s\\S]*?)\\n\\);`))?.[1] ?? "").matchAll(/^ {2}([a-z_0-9]+) /gm)].map((m) => m[1]);
+    const newer = new Set(SOURCES.filter((s) => s.newer).map((s) => s.table));
     for (const { table, columns } of wanted) {
-      const known = tableColumns(table);
+      const known = newer.has(table) ? newColumns(table) : tableColumns(table);
       expect(known, `${table} is in the generated types`).not.toBeNull();
       for (const column of columns) expect(known, `${table}.${column}`).toContain(column);
     }
@@ -155,6 +164,10 @@ describe("the export", () => {
     const file = await buildExport(fakeClient(seed(), { failing: ["notifications"] }), A, new Date());
     expect(file.incomplete).toEqual(["notifications"]);
     expect(file.data.notifications).toEqual([]);
+    // RE-02: before its migration a breakdown's table isn't there, so nothing of theirs is missing. Any other failure is said.
+    const unapplied = await buildExport(fakeClient(seed(), { missing: ["breakdowns", "breakdown_units", "notifications"] }), A, new Date());
+    expect(unapplied.incomplete).toEqual(["notifications"]);
+    expect((await buildExport(fakeClient(seed(), { failing: ["breakdowns"] }), A, new Date())).incomplete).toEqual(["breakdowns"]);
     const many = seed();
     many.build_likes = Array.from({ length: CAP + 10 }, (_, i) => ({ user_id: A, build_id: `b${i}` }));
     const big = await buildExport(fakeClient(many), A, new Date());

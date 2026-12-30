@@ -37,6 +37,8 @@ import { LinksHeldProvider, useLinksOf } from "../DefinedLinks";
 import { MemberCrumbProvider, useGroupTrail, useMemberCrumb } from "../groupTrail";
 import { groupDefinedBy } from "@/lib/build/groupCopy";
 import { copyTo, parseLinkTo } from "@/lib/build/linkGroups";
+import { MakingBar, MAKING_BAR } from "@/components/build/make/MakingBar";
+import { useFollow } from "@/components/build/make/followContext";
 import { DesktopStepViewer } from "./DesktopStepViewer";
 import { PhoneStepViewer } from "./PhoneStepViewer";
 import type { StepCardContext } from "./StepCard";
@@ -64,6 +66,8 @@ export interface StepLayoutProps {
   /** RP-08: what a step says beside its title and in its place line, the same in both layouts. */
   words: Pick<StepWords, "menu" | "session">;
   /** The step's comments with its box; on the Result, the build's. `suggestAt`: Suggest an edit was pressed, so the box opens for the edit. */
+  /** RE-13: the room the making bar takes at the foot, while the build is being made; 0 otherwise. */
+  foot: number;
   renderConversation: (item: StepViewerItem, how: { sheet: boolean; suggestAt: number | null }) => ReactNode;
 }
 
@@ -117,6 +121,25 @@ export function StepViewer({ source, view, openId, returnTo, onClose, onLeft = o
     return { index: Math.max(0, holder ? indexOf(holder) : 0), piece: openId };
   });
   const [index, setIndex] = useState(start.index);
+  /* RE-13: the bar moves the viewer, and moving the viewer moves the bar. */
+  const follow = useFollow();
+  const { moves, look } = follow ?? {};
+  const toStep = follow?.step.stepId;
+  const looked = useRef(start.index);
+  useEffect(() => {
+    if (!moves || !toStep) return;
+    const at = indexOf(toStep);
+    if (at < 0) return;
+    looked.current = at;
+    setIndex(at);
+    // Once for each move the bar makes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [moves]);
+  useEffect(() => {
+    if (looked.current === index) return;
+    looked.current = index;
+    look?.(items[index]?.kind === "step" ? items[index].id : null);
+  }, [index, items, look]);
   /** The window above: a prompt's, or any other piece's, as a link's `to`. */
   const [prompt, setPrompt] = useState<string | null>(() => (start.piece && windowPrompts(steps).some((step) => step.id === start.piece) ? start.piece : null));
   const [part, setPart] = useState<string | null>(() => (start.piece && !prompt ? refTo({ kind: "node", id: start.piece }) : null));
@@ -231,6 +254,7 @@ export function StepViewer({ source, view, openId, returnTo, onClose, onLeft = o
     }),
     [actions.menu, phone, sessions, build.slug, onSession],
   );
+  const onPage = useCallback((id: string) => indexOf(id) >= 0, [indexOf]);
   const last = items[items.length - 1];
   const layout: StepLayoutProps = {
     source,
@@ -246,6 +270,7 @@ export function StepViewer({ source, view, openId, returnTo, onClose, onLeft = o
     canOpen,
     onGo: goLink,
     words,
+    foot: follow ? (phone ? MAKING_BAR.phone + (follow.asks.length > 0 ? MAKING_BAR.phoneChange : 0) : MAKING_BAR.desktop) : 0,
     renderConversation: (item, { sheet, suggestAt }) => (
       <Comments
         key={item.kind === "step" ? item.id : "result"}
@@ -316,6 +341,7 @@ export function StepViewer({ source, view, openId, returnTo, onClose, onLeft = o
                 style={{ position: "fixed", inset: 0, zIndex: layer, background: "transparent", outline: "none" }}
               >
                 {phone ? <PhoneStepViewer {...layout} /> : <DesktopStepViewer {...layout} registerClose={registerClose} />}
+                {follow ? <MakingBar phone={phone} onPage={onPage} /> : null}
               </Dialog.Content>
             </Dialog.Portal>
           </Dialog.Root>

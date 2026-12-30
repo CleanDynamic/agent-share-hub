@@ -307,12 +307,14 @@ function composedRow(seed: Record<string, unknown[]>) {
 }
 
 /** MC-15: what `composed_line` answers for the posted iht build (`06-proposed-build-line.jpg`). */
-export const COMPOSED_LINE = { composed_by: COMPOSED.composedBy, sessions: 6, tools: 6, rebuilt: 0 };
+export const COMPOSED_LINE = { composed_by: COMPOSED.composedBy, sessions: 6, tools: 6, rebuilt: 0, approach: null, written_prompts: 0, quoted_prompts: 31 };
 
 /** What else a walk adds to the world: a raw send's rows (`claudeCodeSend`). */
 export interface WorldExtras {
   import_sessions?: unknown[];
   import_sources?: unknown[];
+  /** RE-06: what differs in the iht draft's `composed_drafts` row. */
+  composed?: Record<string, unknown>;
 }
 
 /** The rows the fake database is seeded with: the iht build as a draft (or published, for `/b2`), and every source as a session. */
@@ -325,7 +327,7 @@ export function connectorSeed(build: "draft" | "published" = "draft", extras: Wo
     import_sessions: [...(extras.import_sessions ?? []), ...SOURCES.map(sessionRow)],
     ...hub,
     import_sources: [...(extras.import_sources ?? []), ...hub.import_sources],
-    composed_drafts: [composedRow(seed)],
+    composed_drafts: [{ ...composedRow(seed), ...extras.composed }],
   };
 }
 

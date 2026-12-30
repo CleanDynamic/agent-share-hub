@@ -7,7 +7,7 @@
    copy) through `AddToDraft`'s flow. */
 
 import * as Menu from "@radix-ui/react-dropdown-menu";
-import { useState, type ReactElement } from "react";
+import { useMemo, useState, type ReactElement } from "react";
 import { toast } from "sonner";
 
 import { copyText } from "@/lib/connect/copyText";
@@ -25,6 +25,7 @@ import { size as glyphSize } from "@/lib/theme/space";
 import { useWatch } from "@/lib/watch/useBuildWatch";
 import { WATCH_LEVELS, isWatchLevel } from "@/lib/watch/watches";
 
+import { MakeRows, type MakeSource } from "./make/MakeMenu";
 import { pieceAddress, usePieceActions, type PieceActions, type PieceBuild, type PieceRef } from "./pieceActions";
 import { PIECE_MENU_COPY, pieceMenuExtras, pieceMenuItems } from "./pieceMenuModel";
 
@@ -115,6 +116,22 @@ function WatchRows({ slug, address, phone }: { slug: string; address: string; ph
   );
 }
 
+/** RE-13: Use with my AI: the build page's own choices, for this piece. */
+function UseRows({ source, phone }: { source: () => MakeSource | null; phone: boolean }) {
+  const [open, setOpen] = useState(false);
+  const made = useMemo(() => (open ? source() : null), [open, source]);
+  return (
+    <Menu.Sub open={open} onOpenChange={setOpen}>
+      <Menu.SubTrigger style={menuItem(true, phone)}>{PIECE_MENU_COPY.makeUse}</Menu.SubTrigger>
+      <Menu.Portal>
+        <MenuSubContent aria-label={PIECE_MENU_COPY.makeUse} sideOffset={4} style={menuSurface()}>
+          {made ? <MakeRows source={made} phone={phone} /> : null}
+        </MenuSubContent>
+      </Menu.Portal>
+    </Menu.Sub>
+  );
+}
+
 export function PieceMenu({ size, piece, build, viewerIsBuilder, phone = false, trigger, post, answersCommentId, defaultOpen, inStep, setup = false }: PieceMenuProps) {
   const actions = usePieceActions();
   if (!actions) return null;
@@ -131,10 +148,14 @@ export function PieceMenu({ size, piece, build, viewerIsBuilder, phone = false, 
   const saved = save?.isSaved(size, piece) ?? false;
   const reply = post ? post.onReply : actions.comment ? () => actions.comment?.(size, piece) : undefined;
 
+  // A build under a comment is another build: its pieces are made from its own page.
+  const makeUse = from?.id === actions.build?.id ? actions.makeUse?.(size, piece) : null;
+
   /* Each item with the action behind it; no action, no item. */
   const rows: Record<string, ReactElement | null> = {
     copy: actions.copy ? <MenuRow key="copy" phone={phone} onSelect={() => actions.copy?.(size, piece)}>{PIECE_MENU_COPY.copy}</MenuRow> : null,
     copyLink: copyLink ? <MenuRow key="copyLink" phone={phone} onSelect={copyLink}>{PIECE_MENU_COPY.copyLink}</MenuRow> : null,
+    makeUse: makeUse ? <UseRows key="makeUse" source={makeUse} phone={phone} /> : null,
     comment: reply ? <MenuRow key="comment" phone={phone} onSelect={reply}>{post ? PIECE_MENU_COPY.reply(size) : PIECE_MENU_COPY.comment(size)}</MenuRow> : null,
     suggest: actions.suggest ? <MenuRow key="suggest" phone={phone} onSelect={() => actions.suggest?.(size, piece)}>{PIECE_MENU_COPY.suggest}</MenuRow> : null,
     edit: actions.edit ? <MenuRow key="edit" phone={phone} onSelect={() => actions.edit?.(size, piece)}>{PIECE_MENU_COPY.edit}</MenuRow> : null,

@@ -27,10 +27,15 @@ export const CONNECT_COPY = {
   switchesLabel: "What it may do",
   askLead: "Say one of these in any connected tool.",
   /** The site's name whole, as UX-14 has every shown use read it ("OpenBuilds" in the picture). */
-  phrases: [`Send this session to ${SITE_NAME} raw`, `Put this on ${SITE_NAME}`, "Find builds in my work"] as const,
+  phrases: [`Put this on ${SITE_NAME} so someone else can make it`, `Send this session to ${SITE_NAME} raw`, "Find builds in my work"] as const,
   lands: "Raw goes to Sources. Composed goes to Drafts, linked to its sources. Keys and passwords are removed before anything is kept.",
-  pluginLead: "For Claude Code, Codex, Cursor and Gemini CLI. It finds your past sessions on this computer and sends only the ones you pick.",
-  pluginLabel: "The plugin's install command",
+  pluginLead: "It takes a finished project apart with you, or finds your past sessions on this computer and sends only the ones you pick.",
+  pluginLabel: (tool: string) => `The plugin's install commands for ${tool}`,
+  pluginCopy: (tool: string) => `Copy both lines for ${tool}`,
+  /** RE-10: what to type once it is installed. */
+  pluginStart: "Then say",
+  pluginMake: "/openbuilds make",
+  pluginStartAfter: "in the project's folder. In Codex, ask for it in words.",
   noConnector: "No connector? Use the Extractor on the",
   importPage: "Import page",
   /** The consent screen. */

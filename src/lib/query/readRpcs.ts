@@ -20,10 +20,13 @@ export const READ_RPCS: ReadonlySet<string> = new Set([
   "is_admin",
   "is_blocked_between",
   "list_filter_set_groups",
+  "list_makings",
   "list_profile_follows",
+  "making_state",
   "rebuild_tree",
   "saved_items_used_in",
   "search_build_ids",
+  "published_search",
   "site_hidden_posts_of",
 ]);
 
@@ -41,6 +44,7 @@ export const WRITE_RPCS: ReadonlySet<string> = new Set([
   "resolve_report",
   "save_profile",
   "set_build_post_media",
+  "set_draft_writing",
   "set_notification_preference",
   "settle_composed_rebuilt",
   "soft_delete_primitive_comment",
@@ -50,6 +54,11 @@ export const WRITE_RPCS: ReadonlySet<string> = new Set([
   "revise_post_proposal",
   "discard_post_proposal",
   "release_draft_file",
+  // RE-12: starting to make a build, a step read as it was (which keeps it theirs), what was done with one, and the values they use.
+  "start_making",
+  "making_step_copies",
+  "record_making_step",
+  "set_making",
   // RP-02: reposting and taking back, a repost with words, one more post on it, deleting one, and taking your own work out of a post.
   "toggle_repost",
   "create_repost",

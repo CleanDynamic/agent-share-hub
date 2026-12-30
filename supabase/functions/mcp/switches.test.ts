@@ -40,6 +40,12 @@ const ALL_SCOPES: CallerIdentity = { id: USER, email: null, scopes: SWITCH_SCOPE
 
 /** Arguments each tool's schema takes, so the call reaches the tool's own code. */
 const ARGS: Record<string, Record<string, unknown>> = {
+  openbuilds_next_pass: { breakdown_id: DRAFT },
+  openbuilds_record_findings: { breakdown_id: DRAFT },
+  openbuilds_next_step: { making_id: DRAFT },
+  openbuilds_record_step: { making_id: DRAFT, step: 1 },
+  openbuilds_check_breakdown: { breakdown_id: DRAFT },
+  openbuilds_get_breakdown: { breakdown_id: DRAFT },
   openbuilds_list_drafts: {},
   openbuilds_begin_import: { client: "claude" },
   openbuilds_append_chunk: { import_id: IMPORT, seq: 1, text: "hello" },
@@ -49,6 +55,7 @@ const ARGS: Record<string, Record<string, unknown>> = {
   openbuilds_upload_files: { draft_id: DRAFT, files: [{ name: "a.png", media_type: "image/png", size: 10, sha256: "a".repeat(64) }] },
   openbuilds_create_draft: { document: { format: "openbuilds-build", version: 1 } },
   openbuilds_update_draft: { draft_id: DRAFT, base_revision: 1, patches: [{ op: "set_title", value: { value: "Taper", source: "ai_written" } }] },
+  openbuilds_get_draft: { draft_id: DRAFT },
   openbuilds_preview_draft: { draft_id: DRAFT },
   openbuilds_list_my_work: {},
   openbuilds_list_sources: {},

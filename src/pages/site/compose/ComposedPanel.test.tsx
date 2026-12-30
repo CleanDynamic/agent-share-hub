@@ -27,12 +27,13 @@ const DRAFT: ComposedDraft = {
   revision: 1,
   sources: 5,
   tools: ["Gemini", "Claude", "Cursor"],
-  values: { quoted: 31, read_from_file: 9, from_conversation: 0, ai_written: 7, rebuilt: 1 },
+  values: { quoted: 31, read_from_file: 9, from_conversation: 0, ai_written: 7, rebuilt: 1, written_from_output: 0 },
   gaps: [{ text: "How the chart in session 4 reached the calculator", nodeId: null }, { text: "<b>not markup</b>", nodeId: null }],
   rebuilt: [{ nodeId: NODE, settled: null }],
   aiWritten: [NODE],
   descriptionWritten: false,
   secrets: [],
+  writing: false,
 };
 
 describe("MC-06 the composed draft's panel", () => {
@@ -115,5 +116,47 @@ describe("MC-06 in Details", () => {
   it("a draft a person made keeps the empty line", () => {
     render(<DetailsPanel {...nothingSelected()} />);
     expect(screen.getByText(DETAILS_COPY.empty)).toBeTruthy();
+  });
+});
+
+describe("RE-09 prompts written from the finished project", () => {
+  const from = { ...DRAFT, sources: 0, tools: [], rebuilt: [], values: { ...DRAFT.values, quoted: 3, written_from_output: 14 } };
+  const prompts = Array.from({ length: 14 }, (_, at) => ({ id: `n${at}`, name: `Step ${at + 1}` }));
+
+  it("one line for them all, which opens a button for each and asks nothing", () => {
+    const onShow = vi.fn();
+    render(<ComposedPanel draft={from} now={NOW} fromOutput={prompts} onShow={onShow} />);
+    expect(screen.getByText("Today 14:06 · from the finished project")).toBeTruthy();
+    expect(screen.getByText("14 written from the output")).toBeTruthy();
+    const line = screen.getByRole("button", { name: "14 prompts written by Claude from the output" });
+    expect(screen.queryByText("Step 1")).toBeNull();
+    expect(screen.queryByText(COMPOSED_COPY.keep)).toBeNull();
+    fireEvent.click(line);
+    fireEvent.click(screen.getByRole("button", { name: "Step 3" }));
+    expect(onShow).toHaveBeenCalledWith("n2");
+  });
+
+  it("a rebuilt prompt beside them keeps its card, and with none there is no line", () => {
+    render(<ComposedPanel draft={{ ...from, rebuilt: DRAFT.rebuilt }} now={NOW} onSettle={vi.fn()} />);
+    expect(screen.getByText(COMPOSED_COPY.keep)).toBeTruthy();
+    expect(screen.queryByTestId("composed-from-output")).toBeNull();
+  });
+});
+
+describe("RE-06 a draft still being written", () => {
+  it("says who is writing it and hands over in one press", async () => {
+    const onTakeOver = vi.fn(() => Promise.resolve());
+    render(<ComposedPanel draft={{ ...DRAFT, writing: true }} now={NOW} onTakeOver={onTakeOver} />);
+    expect(screen.getByText("Claude is still writing this")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: COMPOSED_COPY.takeOver }));
+    await waitFor(() => expect(onTakeOver).toHaveBeenCalledTimes(1));
+  });
+
+  it("says when taking over failed, and shows nothing once it is done", async () => {
+    const { rerender } = render(<ComposedPanel draft={{ ...DRAFT, writing: true }} now={NOW} onTakeOver={() => Promise.reject(new Error("no"))} />);
+    fireEvent.click(screen.getByRole("button", { name: COMPOSED_COPY.takeOver }));
+    expect(await screen.findByText(COMPOSED_COPY.takeOverFailed)).toBeTruthy();
+    rerender(<ComposedPanel draft={DRAFT} now={NOW} />);
+    expect(screen.queryByTestId("composed-writing")).toBeNull();
   });
 });

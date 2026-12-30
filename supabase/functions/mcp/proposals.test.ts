@@ -176,6 +176,18 @@ Deno.test("MC-14: a help post's words are the site's Ask for help shape: each an
   assertEquals(helpPostBody({ problem: "  Only this  ", attempted: " " }), `${HELP_POST_LABELS.stuck}\nOnly this`);
 });
 
+Deno.test("RE-11: the exact error, what it was made with, an example and what was removed each go under their own label, secrets out first", async () => {
+  const { rpcs } = await call("openbuilds_prepare_help_post", {
+    ...HELP, exact_error: "Error [ERR_MODULE_NOT_FOUND] with key sk-ant-api03-" + "a".repeat(93) + "AA", made_with: "Claude Code 2.1, Opus 5.5", example: "npm start", removed: "The client's name",
+  });
+  const args = rpcs.find((c) => c.fn === "prepare_post_proposal")!.args;
+  const body = args._body as string;
+  for (const [label, text] of [[HELP_POST_LABELS.madeWith, "Claude Code 2.1, Opus 5.5"], [HELP_POST_LABELS.example, "npm start"], [HELP_POST_LABELS.removed, "The client's name"]]) assertStringIncludes(body, `\n\n${label}\n${text}`);
+  assertStringIncludes(body, `${HELP_POST_LABELS.error}\nError [ERR_MODULE_NOT_FOUND]`);
+  assert(!JSON.stringify(args).includes("sk-ant-api03-aaaa"), "no key is kept");
+  assertEquals(Object.keys(args._fields as object).filter((k) => ["exact_error", "made_with", "example", "removed"].includes(k)).length, 4);
+});
+
 Deno.test("MC-14: every description says what the tool does first, that preparing never posts, and stays short", () => {
   for (const d of [PREPARE_HELP_POST_DESCRIPTION, PREPARE_REPLY_DESCRIPTION]) {
     assertStringIncludes(d, "It never posts");
