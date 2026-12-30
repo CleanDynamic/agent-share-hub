@@ -351,6 +351,8 @@ describe("Library", () => {
     expect(screen.getAllByTestId("library-row")[0].textContent).toContain("Used in 4");
     /* CS-13: the kept step is the shared tile, with a link under it to the step in its build. */
     expect(within(screen.getAllByTestId("library-row")[0]).getByTestId("library-tile")).toBeInTheDocument();
+    // VW-08: a press on it opens it in its viewer.
+    expect(screen.getAllByTestId("library-row")[0].querySelector("[data-opens-step]")).toBeTruthy();
     expect(within(screen.getAllByTestId("library-row")[0]).getByTestId("library-row-link").getAttribute("href")).toContain("/b2/call-notes");
     const panel = screen.getByTestId("library-selected");
     expect(within(panel).getByText("4 builds")).toBeInTheDocument();

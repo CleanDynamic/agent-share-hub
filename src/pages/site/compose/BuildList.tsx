@@ -64,7 +64,7 @@ import { ShapeChip } from "@/components/build/RuntimeChips";
 import { CostStrip, TileCostLines } from "@/components/build/CostLines";
 import { callsOf } from "@/lib/build/decisionCopy";
 import { definesOf } from "@/lib/build/agentCode";
-import { DATASET_USE_LABEL } from "@/lib/build/sourceTiles";
+import { DATASET_USE_LABEL, datasetSampleShown } from "@/lib/build/sourceTiles";
 import { DatasetTileBody, FileTileBody, ManualTileBody, OpenOnGitHub, ReplyBlock, RepoTileBody, ResultTileBody, SystemPromptTileBody, TILE_COPY, TileFooter, DecisionTileBody, RetrievalTileBody, ToolTileBody, triggerLine } from "@/components/build/tileBodies";
 import { VISUALLY_HIDDEN } from "@/components/brand/VisuallyHidden";
 import { SUMMARY_COPY } from "@/lib/build/summaryTurn";
@@ -1038,6 +1038,7 @@ function SentWithTile({ step, grip, props }: { step: Step; /** The handle of a t
   const parent = parentNumberOf(step.number);
   const partLine = parent && !repeats(said, { kind: "partOf", stepNumber: parent }) ? insideWords(step) : null;
   const title = step.title ?? (step.kind === "code" ? named : step.kind === "file" ? step.filename : stepTitle(step));
+  const opens = Boolean(step.subagent) || (step.dataset ? datasetSampleShown(step.dataset) : false);
   const groupName = [step.number || null, kind, insideWords(step)].filter(Boolean).join(" · ");
   const headWords = step.kind === "dataset" ? datasetTypeLine(step, title ?? null) : [kind === KIND_NAME.prompt ? null : kind, title].filter(Boolean).join(" · ");
   return (
@@ -1058,7 +1059,8 @@ function SentWithTile({ step, grip, props }: { step: Step; /** The handle of a t
       onClick={(event) => {
         event.stopPropagation();
         // LP-12: a conversation opens on a press where a step does; it is a group's member, and its window has the way back.
-        if (step.subagent) clickStep(props, step.id, event);
+        // VW-07: a dataset with sample rows opens as its table.
+        if (opens) clickStep(props, step.id, event);
         else props.onSelect(step.id);
       }}
       onKeyDown={(event) => {
@@ -1066,7 +1068,7 @@ function SentWithTile({ step, grip, props }: { step: Step; /** The handle of a t
           event.preventDefault();
           event.stopPropagation();
           props.onSelect(step.id);
-          if (step.subagent && props.openOnClick) props.onEditTile?.(step.id);
+          if (opens && props.openOnClick) props.onEditTile?.(step.id);
         }
       }}
       style={{

@@ -16,6 +16,7 @@ import { RebuildCount } from "@/components/gallery/RebuildCount";
 import { useThreadRest } from "@/components/gallery/useThreadRest";
 import { X_FEED, X_ROW_GAP, xConnector, xGrid, xMeta, xName, type XSize } from "@/components/gallery/xFeed";
 import { PhoneNameLink } from "@/components/phone/PhoneNameLink";
+import { RebuildLink } from "@/components/build/rebuildViewer/RebuildLink";
 import { RebuildNote, useRebuildLine } from "@/components/build/RebuildNote";
 import { BuildViewerScope } from "@/components/post/media/BuildViewerScope";
 import { PostThread } from "@/components/post/PostThread";
@@ -71,7 +72,8 @@ export function RebuildPost({ item, srcByPath, now, size, onNear, onMore }: { it
       {/* CN-05 H3: posted in answer to a topic. */}
       {item.answers ? <p data-testid="card-answers" style={{ margin: 0, marginBottom: item.note || firstLine ? 2 : m.gap, ...textStyle, overflowWrap: "anywhere" }}>{answersLine(item.answers)}</p> : null}
       <RebuildNote note={item.note} line={firstLine} noteStyle={textStyle} testId="home-rebuild-note" />
-      <div data-testid="rebuilt-from" style={{ marginTop: item.note || firstLine ? m.gap : 0, padding: m.rebuildPad, background: t.module, borderRadius: m.rebuildRadius }}>
+      {/* VW-08: pressed, it opens what this build changed. */}
+      <RebuildLink opens={item.build.slug} slug={item.build.slug} data-testid="rebuilt-from" style={{ display: "block", marginTop: item.note || firstLine ? m.gap : 0, padding: m.rebuildPad, background: t.module, borderRadius: m.rebuildRadius }}>
         <span style={{ display: "block", ...meta13 }}>Rebuilt from</span>
         {source ? (
           <span style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 8, minWidth: 0 }}>
@@ -80,7 +82,7 @@ export function RebuildPost({ item, srcByPath, now, size, onNear, onMore }: { it
           </span>
         ) : null}
         <span style={{ display: "block", marginTop: 4, fontFamily: SENTIENT, fontWeight: 400, fontSize: m.text, lineHeight: `${m.line}px`, color: t.text, ...ellipsis }}>{item.source.title}</span>
-      </div>
+      </RebuildLink>
     </>
   );
 
@@ -134,7 +136,7 @@ export function RebuildPost({ item, srcByPath, now, size, onNear, onMore }: { it
           <PlainLink to={`/b2/${item.build.slug}`} style={{ fontFamily: FIGTREE, fontSize: 13, fontWeight: 500, lineHeight: "16px" }}>
             {item.build.title}
           </PlainLink>
-          {live ? <RebuildCount slug={item.build.slug} count={item.build.rebuild_count} /> : null}
+          {live ? <RebuildCount id={item.build.id} slug={item.build.slug} count={item.build.rebuild_count} /> : null}
         </div>
         {item.engagement ? (
           <EngagementRow

@@ -6,7 +6,7 @@
 // to what its reader settles on.
 import { readFileSync } from "node:fs";
 
-import { BUILD, N, PRIYA, S, media, nodes, posted } from "../build-page/build";
+import { AMARA, BUILD, N, PRIYA, S, media, nodes, posted } from "../build-page/build";
 
 export const ASSETS = "design/reference/viewers/source/assets";
 
@@ -92,7 +92,7 @@ export const CHANGED = [
   { node: N[22], key: "system_prompt" },
 ] as const;
 
-export const rebuild = { ...rebuilt(posted), id: REBUILD, slug: "iht-desk-calculator-edinburgh", title: "Inheritance tax desk calculator, Edinburgh desk", creator_id: PRIYA.id, parent_build_id: posted.id, rebuild_note: "Same rules; our desk's Excel export, sign-off and house colours.", published_at: "2026-12-09T10:00:00Z" };
+export const rebuild = { ...rebuilt(posted), id: REBUILD, slug: "iht-desk-calculator-edinburgh", title: "Inheritance tax desk calculator, Edinburgh desk", creator_id: PRIYA.id, maker: PRIYA, parent_build_id: posted.id, source_title_at_fork: posted.title, source_handle_at_fork: AMARA.username, rebuild_note: "Same rules; our desk's Excel export, sign-off and house colours.", published_at: "2026-12-09T10:00:00Z" };
 
 export const rebuildNodes = rebuilt(viewerNodes).map((node) => {
   const at = CHANGED.findIndex((change) => rebuiltId(change.node) === node.id);

@@ -345,7 +345,7 @@ export function FeedPost({
           <QuietLink to={buildHref} tabIndex={headed ? -1 : undefined} testId="feed-build-title" touch={phone && !x} reach={x === "phone"} colour={t.text} style={{ fontSize: 13, fontWeight: 500, maxWidth: "100%", ...(x ? { lineHeight: "16px" } : null), ...ellipsis }}>
             {title}
           </QuietLink>
-          {live ? <RebuildCount slug={build.slug} count={build.rebuild_count} /> : null}
+          {live ? <RebuildCount id={build.id} slug={build.slug} count={build.rebuild_count} /> : null}
           {facts ? (
             <span data-testid="feed-build-facts" style={{ fontFamily: FIGTREE, fontSize: 13, lineHeight: x ? "16px" : 1.4, color: phoneFeed || x ? t.text2 : t.label, minWidth: 0 }}>
               {facts}

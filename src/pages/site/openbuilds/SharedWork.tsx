@@ -9,6 +9,7 @@
 
 import type { CSSProperties, ReactNode } from "react";
 
+import { RebuildLink } from "@/components/build/rebuildViewer/RebuildLink";
 import { PostPrimary } from "@/components/post/postControls";
 import { PageEmpty } from "@/components/pagestate/PageState";
 import { useMinWidth } from "@/components/shell/useMinWidth";
@@ -69,7 +70,7 @@ function Card({ card, rootId, onCompare, renderAddToDraft }: { card: SharedCard;
       </div>
       <h3 style={line(15, t.text, { fontWeight: 500, overflowWrap: "anywhere" })}>{card.title}</h3>
       {card.quote ? <p style={line(13, t.text2, { overflowWrap: "anywhere" })}>{`“${card.quote}”`}</p> : null}
-      {card.relation ? <p style={line(13, t.label)}>{card.relation}</p> : null}
+      {card.relation ? <p style={line(13, t.label)}>{card.rebuildSlug ? <RebuildLink opens={card.rebuildSlug} slug={card.rebuildSlug} data-testid="shared-rebuilt-from" reach>{card.relation}</RebuildLink> : card.relation}</p> : null}
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", columnGap: 16, rowGap: 4, marginTop: 4 }}>
         {card.suggestion && onCompare ? <ActionLink onClick={() => onCompare(card.suggestion!.postId, card.suggestion!.position)}>{SHARED_WORK_COPY.compare}</ActionLink> : null}
         {card.open ? <ActionLink to={card.open}>{SHARED_WORK_COPY.open[card.size]}</ActionLink> : null}

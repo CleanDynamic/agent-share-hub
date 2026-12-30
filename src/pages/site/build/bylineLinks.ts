@@ -19,6 +19,8 @@ export interface BylineLink {
   to: string;
   /** The longer sentence, for the hover title and the accessible name. */
   title: string;
+  /** VW-08: the rebuild a press opens in the rebuild viewer. Absent: the link is only a link. */
+  opens?: string;
 }
 
 export const BYLINE_LINKS_COPY = {
@@ -51,6 +53,8 @@ export interface BylineLinksInput {
   sourceSlug?: string | null;
   /** Until the view is applied: how many rebuilds the page's own list holds. */
   rebuildCount?: number;
+  /** VW-08: the build's rebuild, where it has one. With several, which one is meant is not known, so the count goes to the lineage page. */
+  onlyRebuild?: string | null;
   /** Until the view is applied: the posts about the build, newest first, as the page read them. */
   posts?: readonly { to: string }[];
   /** H22: the builder's own rebuild whose source changed steps they have not answered. */
@@ -67,14 +71,14 @@ export function bylineLinksOf(input: BylineLinksInput): BylineLink[] {
   const out = input.relations.find((relation) => relation.kind === "rebuilt_from" && relation.direction === "out" && !relation.from.includes("#"));
   const sourceTo = out ? pathOf(out.other) : input.sourceSlug ? `/b2/${input.sourceSlug}` : null;
   if (input.credit && sourceTo) {
-    links.push({ key: "rebuilt-from", label: BYLINE_LINKS_COPY.rebuiltFrom(input.credit.title), to: sourceTo, title: BYLINE_LINKS_COPY.rebuiltFromTitle(input.credit.title, input.credit.handle) });
+    links.push({ key: "rebuilt-from", label: BYLINE_LINKS_COPY.rebuiltFrom(input.credit.title), to: sourceTo, title: BYLINE_LINKS_COPY.rebuiltFromTitle(input.credit.title, input.credit.handle), opens: input.slug });
   }
 
   /* <n> rebuilds: the rebuilds of the build itself, not of its pieces. It opens the lineage page. */
   const rebuilds = fromView
     ? input.relations.filter((relation) => relation.kind === "rebuilt_from" && relation.direction === "in" && !relation.to.includes("#")).length
     : (input.rebuildCount ?? 0);
-  if (rebuilds > 0) links.push({ key: "rebuilds", label: BYLINE_LINKS_COPY.rebuilds(rebuilds), to: `/b2/${input.slug}/lineage`, title: BYLINE_LINKS_COPY.rebuildsTitle });
+  if (rebuilds > 0) links.push({ key: "rebuilds", label: BYLINE_LINKS_COPY.rebuilds(rebuilds), to: `/b2/${input.slug}/lineage`, title: BYLINE_LINKS_COPY.rebuildsTitle, ...(rebuilds === 1 && input.onlyRebuild ? { opens: input.onlyRebuild } : null) });
 
   /* <n> posts: each post once, however many of its replies or of the build's pieces it touches. It opens the newest; the rest are
      in Discussions about this build, which stays where it is. */

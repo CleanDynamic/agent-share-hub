@@ -34,7 +34,6 @@ export const STEP_VIEWER_COPY = {
   copy: "Copy",
   save: "Save",
   unsave: "Unsave",
-  closeSheet: "Close the comments",
   commentOn: (number: string) => STEP_WINDOW_COPY.commentOn(`Step ${number}`),
   /** The session a step is in, in its place line. RP-08: a link to it. */
   session: (number: number) => `Session ${number}`,

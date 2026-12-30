@@ -4,9 +4,12 @@
    the builder's note, and the first Δ line (the same `deltaLine` the rebuild's own page shows). Beside the list, Lineage and
    Compare, which stay as they were. Nothing here counts, ranks or sorts by anything but time.
 
+   VW-06: a press on a rebuild's title opens the rebuild viewer; its Open goes to the rebuild's page.
+
    PURE: the page reads the rebuilds, the handles and the Δ lines and hands them in. */
 
 import { RebuildNote } from "@/components/build/RebuildNote";
+import { useOpensRebuild } from "@/components/build/rebuildViewer/useOpensRebuild";
 import { PANEL_GUTTER } from "@/components/shell/chromeSize";
 import { PageLink as Link } from "@/lib/routing/PageLink";
 import { ring } from "@/lib/theme/controls";
@@ -43,17 +46,22 @@ export interface RebuildsPanelProps {
 
 const LINK = { fontFamily: FIGTREE, fontSize: 13, color: t.action, textDecoration: "underline", textUnderlineOffset: 3, borderRadius: r.chip } as const;
 
-function CardLink({ to, children, size = 15, weight = 600, colour = t.text, underline = false, testId }: { to: string; children: string; size?: number; weight?: number; colour?: string; underline?: boolean; testId?: string }) {
+function CardLink({ to, children, size = 15, weight = 600, colour = t.text, underline = false, testId, opens }: { to: string; children: string; size?: number; weight?: number; colour?: string; underline?: boolean; testId?: string; /** The rebuild whose viewer it opens. */ opens?: string }) {
   const { state, handlers } = useInteractive<HTMLAnchorElement>();
+  const { onClick, viewer } = useOpensRebuild(opens, to);
   return (
-    <Link
-      to={to}
-      data-testid={testId}
-      {...handlers}
-      style={{ ...LINK, fontSize: size, fontWeight: weight, lineHeight: "20px", color: colour, textDecoration: underline ? "underline" : "none", overflowWrap: "anywhere", ...ring(state.focusVisible) }}
-    >
-      {children}
-    </Link>
+    <>
+      <Link
+        to={to}
+        onClick={onClick}
+        data-testid={testId}
+        {...handlers}
+        style={{ ...LINK, fontSize: size, fontWeight: weight, lineHeight: "20px", color: colour, textDecoration: underline ? "underline" : "none", overflowWrap: "anywhere", ...ring(state.focusVisible) }}
+      >
+        {children}
+      </Link>
+      {viewer}
+    </>
   );
 }
 
@@ -67,7 +75,7 @@ export function RebuildsPanel({ rebuilds, sourceSlug }: RebuildsPanelProps) {
       <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: PANEL_GUTTER }}>
         {rebuilds.map((rebuild) => (
           <li key={rebuild.id} data-testid="build-rebuilds-item" style={{ background: t.module, borderRadius: 12, padding: 16, display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
-            <CardLink to={`/b2/${rebuild.slug}`} testId="build-rebuild-title">{rebuild.title.trim() || REBUILDS_COPY.untitled}</CardLink>
+            <CardLink to={`/b2/${rebuild.slug}`} testId="build-rebuild-title" opens={rebuild.slug}>{rebuild.title.trim() || REBUILDS_COPY.untitled}</CardLink>
             {rebuild.handle ? <span style={{ fontFamily: FIGTREE, fontSize: 13, lineHeight: "20px", color: t.label }}>{REBUILDS_COPY.by(rebuild.handle)}</span> : null}
             <RebuildNote note={rebuild.note} line={rebuild.delta} testId="build-rebuild" />
             <CardLink to={`/b2/${sourceSlug}/compare/${rebuild.slug}`} size={13} weight={400} colour={t.action} underline testId="build-rebuild-compare">

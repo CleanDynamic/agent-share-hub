@@ -406,6 +406,7 @@ export function ItemRow({ row, selected, usedIn, onSelect }: { row: LibraryRow; 
               name={row.tile.name}
               phone={phone}
               noLink
+              opens={!row.tile.fromCopy}
             />
           </div>
         ) : (

@@ -8,7 +8,7 @@ import { expect, test } from "@playwright/test";
 
 import { finishFilm } from "../picture-viewer/shared";
 import { PRIYAS, TOMS, sgComments, sgNodes } from "./fixture-suggestions";
-import { FILMS, READY, SIZES, VIEWER, WAITS, close, frames, itemOf, next, openPage, pressSuggestion, swipe } from "./shared";
+import { FILMS, READY, SIZES, VIEWER, WAITS, close, frames, itemOf, next, loadOf, openPage, pressSuggestion, swipe } from "./shared";
 
 const THEIRS = "Add a check that the taper never takes the residence band below zero.";
 
@@ -82,6 +82,6 @@ for (const size of SIZES) {
 
     await close(page, viewer, size);
     await frame("closed");
-    await finishFilm(page, size.name, `${FILMS}/suggestions`);
+    await finishFilm(page, size.name, `${FILMS}/suggestions`, loadOf(page));
   });
 }

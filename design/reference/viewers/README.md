@@ -193,6 +193,7 @@ One component everywhere, in the panel, the phone foot and the sheet.
 **Stage:** the sample as a table.
 - Headers in the label mono.
 - Row numbers in the first column.
+- The twenty rows in the picture were made up for the film: the site keeps at most five sample rows of a dataset, on purpose, so do not raise the limit to match it.
 - **Nothing wraps.** It scrolls sideways and down.
 - Numbers right-aligned, with thousands separated.
 
