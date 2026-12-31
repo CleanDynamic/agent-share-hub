@@ -1,0 +1,99 @@
+import { describe, expect, it } from "vitest";
+
+import { inlineParts, partsOf, wordsOnly } from "./fences";
+import { languageName, languageOfFile, tokenLines } from "./highlight";
+
+const F = "```";
+const short = (source: string) => partsOf(source).map((part) => (part.kind === "code" ? [part.lang, part.text] : part.text));
+const inks = (source: string, lang: string) => tokenLines(source, lang).flat().filter((one) => one.ink).map((one) => `${one.ink}:${one.text}`);
+
+describe("partsOf", () => {
+  it.each<[string, string, unknown[]]>([
+    ["words around a block", `Before\n\n${F}ts\nconst a = 1;\n${F}\n\nAfter`, ["Before", ["ts", "const a = 1;"], "After"]],
+    ["no language", `${F}\nx\n${F}`, [[null, "x"]]],
+    ["words after the language", `${F}ts title="a b"\nx\n${F}`, [["ts", "x"]]],
+    ["a block with nothing in it", `a\n${F}ts\n${F}\nb`, ["a", ["ts", ""], "b"]],
+    ["blank lines inside", `${F}\na\n\nb\n${F}`, [[null, "a\n\nb"]]],
+    ["two blocks touching", `${F}ts\na\n${F}\n${F}ts\nb\n${F}`, [["ts", "a"], ["ts", "b"]]],
+    ["tildes", "~~~py\nx\n~~~", [["py", "x"]]],
+    ["a fence inside a longer one", `${F}\`md\n${F}ts\nx\n${F}\n${F}\``, [["md", `${F}ts\nx\n${F}`]]],
+    ["indented in a list", `1. Run\n   ${F}sh\n   ls\n     -a\n   ${F}`, ["1. Run", ["sh", "ls\n  -a"]]],
+    ["Windows line endings", `${F}ts\r\na\r\nb\r\n${F}\r\nThen`, [["ts", "a\nb"], "Then"]],
+    ["never closed", `a\n${F}ts\nx = 1`, [`a\n${F}ts\nx = 1`]],
+    ["marks inside a line", `Type ${F} to start`, [`Type ${F} to start`]],
+    ["nothing", "", []],
+  ])("%s", (_name, source, want) => expect(short(source)).toEqual(want));
+
+  it("keeps where each piece starts in the text as written", () => {
+    const source = `Say\r\n\r\n  ${F}ts\r\n  const a = 1;\r\n  let b;\r\n  ${F}\r\nand stop`;
+    for (const part of partsOf(source)) {
+      if (part.kind === "words") expect(source.slice(part.from, part.from + part.text.length)).toBe(part.text);
+      else for (const line of part.lines) expect(source.slice(line.from, line.from + line.text.length)).toBe(line.text);
+    }
+  });
+
+  it("stays quick on marks that never close", () => {
+    const start = performance.now();
+    partsOf(`${F}ts\n`.repeat(20_000));
+    partsOf(`${F}\`ts\n`.repeat(20_000) + F);
+    inlineParts("`".repeat(20_000));
+    inlineParts("`a ".repeat(20_000));
+    expect(performance.now() - start).toBeLessThan(1500);
+  });
+});
+
+describe("inlineParts", () => {
+  it.each<[string, string, string[]]>([
+    ["one", "Leave `PENSIONS_FROM` as it is", ["PENSIONS_FROM"]],
+    ["two", "`a` and `b`.", ["a", "b"]],
+    ["a mark inside two", "use `` a`b `` here", ["a`b"]],
+    ["apostrophes typed as marks", "it`s and that`s", []],
+    ["over a line break", "`a\nb`", []],
+    ["never closed", "a `b", []],
+  ])("%s", (_name, source, want) => {
+    const parts = inlineParts(source);
+    expect(parts.filter((one) => one.code).map((one) => one.text)).toEqual(want);
+    for (const one of parts) expect(source.slice(one.from, one.from + one.text.length)).toBe(one.text);
+  });
+});
+
+describe("wordsOnly", () => {
+  it("leaves the code out", () => expect(wordsOnly(`Fix \`a.ts\`:\n${F}ts\nx\n${F}\nThen run it`)).toBe("Fix a.ts: Then run it"));
+  it("is the first line of text that is only code", () => expect(wordsOnly(`${F}ts\n\n  const a = 1;\nb\n${F}`)).toBe("const a = 1;"));
+});
+
+describe("tokenLines", () => {
+  const SOURCES: [string, string][] = [
+    ["ts", "/* a\n b */\nconst x = `one\ntwo`; // c\nfetch('https://a.b')"],
+    ["tsx", "<p>Don't go</p>"],
+    ["css", "a:hover { color: #fff000; width: calc(1px + 2%) } /* open"],
+    ["py", '@app.get("/")\ndef f(x):\n  """a\n  b"""\n  return 1  # c'],
+    ["sh", "npx vitest run a.test.ts --watch=false # all"],
+    ["yaml", "name: build\non: true"],
+    ["sql", "select 'it''s' from t where a = 1 -- c"],
+    ["html", '<a href="x">hi</a><!-- c -->'],
+    ["json", '{ "a": [1, -2.5, true] }'],
+    ["diff", "@@ -1 +1 @@\n- a\n+ b\n c"],
+    ["cobol", "MOVE A TO B"],
+    ["ts", ""],
+  ];
+  it.each(SOURCES)("%s: the tokens join up to the source", (lang, source) => expect(tokenLines(source, lang).map((line) => line.map((one) => one.text).join("")).join("\n")).toBe(source));
+
+  it("reads TypeScript", () => expect(inks("// c\nconst a = run('x', 1);", "ts")).toEqual(["comment:// c", "keyword:const", "call:run", "string:'x'", "number:1"]));
+  it("takes an address for neither a comment nor a string", () => expect(inks("<p>Don't open https://a.b, it isn't</p>", "tsx")).toEqual([]));
+  it("reads Python's long strings", () => expect(inks('x = """a\nb"""', "py")).toEqual(['string:"""a', 'string:b"""']));
+  it("reads a tag", () => expect(inks('<a href="x">hi</a>', "html")).toEqual(["keyword:<a", 'string:"x"', "keyword:</a"]));
+  it("reads a colour in CSS", () => expect(inks("a { color: #fff; }", "css")).toEqual(["keyword:color", "number:#fff"]));
+  it("marks a diff's lines whole", () => expect(inks("--- a\n+++ b\n- x\n+ y", "diff")).toEqual(["comment:--- a", "comment:+++ b", "remove:- x", "add:+ y"]));
+  it("draws a very long source plain", () => expect(inks("const a = 1;\n".repeat(2001), "ts")).toEqual([]));
+  it("stays quick on comments and strings that never close", () => {
+    const start = performance.now();
+    for (const lang of ["ts", "css", "sql", "html", "py", "json"]) for (const bit of ["/*", "<!--", "'", '"', "`", '"""', "a:", '="']) tokenLines(bit.repeat(Math.floor(190_000 / bit.length)), lang);
+    expect(performance.now() - start).toBeLessThan(6000);
+  });
+});
+
+describe("names", () => {
+  it("names a language", () => expect([languageName("TS"), languageName("rust"), languageName(null)]).toEqual(["TypeScript", "rust", "Code"]));
+  it("takes a file's language from its name", () => expect([languageOfFile("src/iht.test.ts"), languageOfFile("Dockerfile"), languageOfFile("version 1.2")]).toEqual(["ts", null, null]));
+});

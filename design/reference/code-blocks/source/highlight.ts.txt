@@ -1,0 +1,107 @@
+/**
+ * Source as coloured tokens, a line at a time. Small on purpose: it knows comments, strings, numbers, a language's own words and calls,
+ * and nothing about meaning. What it doesn't know stays plain. The tokens of a line always join up to that line exactly.
+ *
+ * PURE.
+ */
+
+export type Ink = "comment" | "keyword" | "string" | "number" | "call" | "add" | "remove";
+export interface Token {
+  text: string;
+  ink: Ink | null;
+}
+
+type Family = "js" | "json" | "css" | "py" | "sh" | "yaml" | "sql" | "html" | "diff";
+/** Every name a fence or a file's ending uses, with the language's name on the page and how it is read. */
+const LANGUAGES: readonly (readonly [names: string, label: string, family: Family | null])[] = [
+  ["ts tsx typescript mts cts", "TypeScript", "js"],
+  ["js jsx javascript mjs cjs", "JavaScript", "js"],
+  ["json jsonc json5", "JSON", "json"],
+  ["css scss", "CSS", "css"],
+  ["py python", "Python", "py"],
+  ["sh bash shell zsh console", "Shell", "sh"],
+  ["yaml yml", "YAML", "yaml"],
+  ["toml", "TOML", "yaml"],
+  ["env dotenv", "Environment", "sh"],
+  ["sql postgres postgresql", "SQL", "sql"],
+  ["html htm xml svg vue svelte", "HTML", "html"],
+  ["diff patch", "Diff", "diff"],
+  ["md markdown mdx", "Markdown", null],
+  ["txt text plain plaintext", "Text", null],
+];
+const BY_NAME = new Map(LANGUAGES.flatMap(([names, label, family]) => names.split(" ").map((name) => [name, { label, family }] as const)));
+const known = (lang: string | null | undefined) => BY_NAME.get((lang ?? "").toLowerCase());
+
+/** "TypeScript" for `ts`; a language it doesn't know, as it was written; none given, "Code". */
+export const languageName = (lang: string | null | undefined): string => known(lang)?.label ?? (lang?.trim() || "Code");
+/** A file's language, from the end of its name. Null when the ending isn't one of these. */
+export function languageOfFile(name: string | null | undefined): string | null {
+  const end = /\.(\w+)$/.exec(name?.trim() ?? "")?.[1]?.toLowerCase();
+  return end && BY_NAME.has(end) ? end : null;
+}
+export const isColoured = (lang: string | null | undefined): boolean => Boolean(known(lang)?.family);
+
+/** Past either, a source is drawn plain: colours are not worth a slow page. */
+export const COLOUR_LINES = 2000;
+export const COLOUR_CHARS = 200_000;
+
+const set = (words: string) => new Set(words.split(" "));
+const KEYWORDS: Partial<Record<Family, ReadonlySet<string>>> = {
+  js: set("abstract any as async await boolean break case catch class const continue debugger default delete do else enum export extends false finally for from function if implements import in instanceof interface let new null number of private protected public readonly return static string super switch this throw true try type typeof undefined unknown var void while yield"),
+  json: set("true false null"),
+  py: set("and as assert async await break class continue def del elif else except False finally for from global if import in is lambda None nonlocal not or pass raise return True try while with yield"),
+  sh: set("if then elif else fi for in do done while until case esac function export local return exit cd echo sudo set source"),
+  yaml: set("true false null yes no on off"),
+  sql: set("add all alter and as asc begin between by cascade case check column constraint create default delete desc distinct drop each else end enable execute exists false for foreign from function grant group having if in index inner insert into is join key language left level like limit not null on or order outer policy primary references replace returning returns right row security select set table then to trigger true union unique update using values view when where with"),
+};
+
+// Each: 1 a comment, 2 a string, 3 a number, 4 a word. A comment or a long string never closed runs to the end, so nothing is searched twice.
+const JS = /((?<!:)\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$))|((?<!\w)"(?:\\.|[^"\\\n])*"|(?<!\w)'(?:\\.|[^'\\\n])*'|`(?:\\[\s\S]|[^`\\])*`)|((?<![\w$])\d[\d_.]*(?:e[+-]?\d+)?n?\b)|([A-Za-z_$][\w$]*)/g;
+const JSON_ = /((?<!:)\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$))|("(?:\\.|[^"\\\n])*")|(-?(?<![\w.])\d[\d.]*(?:[eE][+-]?\d+)?\b)|([A-Za-z_]\w*)/g;
+const CSS = /(\/\*[\s\S]*?(?:\*\/|$))|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|(#[0-9a-fA-F]{3,8}\b|(?<![\w-])-?(?:\d+\.?\d*|\.\d+)(?:%|[a-z]+)?)|(@[\w-]+|[A-Za-z_-][\w-]*)/g;
+const PY = /((?<!\S)#[^\n]*)|((?<!\w)[fFrRbBuU]{0,2}(?:"""[\s\S]*?(?:"""|$)|'''[\s\S]*?(?:'''|$)|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'))|((?<!\w)\d[\d_.]*(?:e[+-]?\d+)?\b)|(@?[A-Za-z_]\w*)/g;
+const HASH = /((?<!\S)#[^\n]*)|((?<!\w)"(?:\\.|[^"\\\n])*"|(?<!\w)'[^'\n]*')|((?<![\w./-])\d[\d_.]*(?![\w./-]))|([A-Za-z_][\w-]*)/g;
+const SQL = /(--[^\n]*|\/\*[\s\S]*?(?:\*\/|$))|('(?:''|[^'])*')|((?<!\w)\d[\d_.]*\b)|([A-Za-z_]\w*)/g;
+const HTML = /(<!--[\s\S]*?(?:-->|$))|((?<==)"[^"]*"|(?<==)'[^']*')|(?!)()|(<\/?[A-Za-z][\w:.-]*)/g;
+const RULES: Record<Exclude<Family, "diff">, RegExp> = { js: JS, json: JSON_, css: CSS, py: PY, sh: HASH, yaml: HASH, sql: SQL, html: HTML };
+
+function inkOfWord(family: Family, word: string, source: string, end: number): Ink | null {
+  if (family === "html") return "keyword";
+  if (family === "css") return word.startsWith("@") ? "keyword" : source[end] === "(" ? "call" : /^\s*:(?!:)[^{}]*(?:[;}]|$)/.test(source.slice(end, end + 200)) ? "keyword" : null;
+  if (family === "yaml" && source[end] === ":") return "call";
+  if (family === "py" && word.startsWith("@")) return "call";
+  if (KEYWORDS[family]?.has(family === "sql" ? word.toLowerCase() : word)) return "keyword";
+  return source[end] === "(" && family !== "sh" && family !== "yaml" && family !== "json" ? "call" : null;
+}
+
+const plain = (lines: readonly string[]): Token[][] => lines.map((line) => (line ? [{ text: line, ink: null }] : []));
+const diffInk = (line: string): Ink | null => (/^(?:\+\+\+|---|@@|diff |index )/.test(line) ? "comment" : line.startsWith("+") ? "add" : line.startsWith("-") ? "remove" : null);
+
+/** One list of tokens for each line. Breaks are not tokens. */
+export function tokenLines(source: string, lang: string | null | undefined): Token[][] {
+  const text = source.replace(/\r\n?/g, "\n");
+  const whole = text.split("\n");
+  const family = known(lang)?.family;
+  if (!family || text.length > COLOUR_CHARS || whole.length > COLOUR_LINES) return plain(whole);
+  if (family === "diff") return whole.map((line) => (line ? [{ text: line, ink: diffInk(line) }] : []));
+  const lines: Token[][] = [[]];
+  const push = (piece: string, ink: Ink | null) =>
+    piece.split("\n").forEach((part, at) => {
+      if (at > 0) lines.push([]);
+      const line = lines[lines.length - 1];
+      const last = line[line.length - 1];
+      if (!part) return;
+      if (last && last.ink === ink) last.text += part;
+      else line.push({ text: part, ink });
+    });
+  let at = 0;
+  for (const found of text.matchAll(RULES[family])) {
+    if (!found[0]) continue;
+    if (found.index > at) push(text.slice(at, found.index), null);
+    const end = found.index + found[0].length;
+    push(found[0], found[1] ? "comment" : found[2] ? "string" : found[3] ? "number" : inkOfWord(family, found[0], text, end));
+    at = end;
+  }
+  if (at < text.length) push(text.slice(at), null);
+  return lines;
+}

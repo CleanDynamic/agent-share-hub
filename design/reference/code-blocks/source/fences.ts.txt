@@ -1,0 +1,110 @@
+/**
+ * Words with code in them, cut into the words and the code: ``` and ~~~ fences, and `inline code`.
+ *
+ * Every piece keeps where it starts in the text as written, so marks counted in the stored text (words to change, a find, a value filled
+ * in) still land on the right characters. A fence that is never closed stays as it was typed.
+ *
+ * PURE.
+ */
+
+export interface CodeLine {
+  /** Where this line's text starts in the source. */
+  from: number;
+  text: string;
+}
+export type Part = { kind: "words"; from: number; text: string } | { kind: "code"; from: number; lang: string | null; text: string; lines: CodeLine[] };
+
+const OPEN = /^([ \t]*)(`{3,}|~{3,})[ \t]*([^\s`]*)[^`]*$/;
+const CLOSE = /^[ \t]*(`{3,}|~{3,})[ \t]*$/;
+
+/** The source's lines and where each starts. "\r\n", "\r" and "\n" are each one break. */
+function linesOf(source: string): CodeLine[] {
+  const out: CodeLine[] = [];
+  let from = 0;
+  for (const found of source.matchAll(/\r\n|\r|\n/g)) {
+    out.push({ from, text: source.slice(from, found.index) });
+    from = found.index + found[0].length;
+  }
+  out.push({ from, text: source.slice(from) });
+  return out;
+}
+
+export const hasFence = (source: string): boolean => /(?:```|~~~)/.test(source);
+
+export function partsOf(source: string): Part[] {
+  if (!hasFence(source)) return source.trim() ? [{ kind: "words", from: 0, text: source }] : [];
+  const lines = linesOf(source);
+  // The last closing line of each kind of fence: past it, an opening line can't be closed, so nothing is searched twice.
+  const lastClose = { "`": -1, "~": -1 };
+  lines.forEach((line, at) => {
+    const mark = CLOSE.exec(line.text)?.[1][0] as "`" | "~" | undefined;
+    if (mark) lastClose[mark] = at;
+  });
+  const out: Part[] = [];
+  let wordsFrom = 0;
+  const words = (first: number, end: number) => {
+    let a = first;
+    let b = end;
+    while (a < b && !lines[a].text.trim()) a += 1;
+    while (b > a && !lines[b - 1].text.trim()) b -= 1;
+    if (a < b) out.push({ kind: "words", from: lines[a].from, text: source.slice(lines[a].from, lines[b - 1].from + lines[b - 1].text.length) });
+  };
+  for (let at = 0; at < lines.length; at += 1) {
+    const open = OPEN.exec(lines[at].text);
+    if (!open) continue;
+    const [, indent, fence, lang] = open;
+    if (at >= lastClose[fence[0] as "`" | "~"]) continue;
+    let end = at + 1;
+    while (end < lines.length) {
+      const close = CLOSE.exec(lines[end].text)?.[1];
+      if (close && close[0] === fence[0] && close.length >= fence.length) break;
+      end += 1;
+    }
+    // Only a longer fence can get here unclosed. It is words, and so is what it would have held.
+    if (end === lines.length) break;
+    words(wordsFrom, at);
+    const code = lines.slice(at + 1, end).map((line) => {
+      let cut = 0;
+      while (cut < indent.length && (line.text[cut] === " " || line.text[cut] === "\t")) cut += 1;
+      return { from: line.from + cut, text: line.text.slice(cut) };
+    });
+    out.push({ kind: "code", from: lines[at].from, lang: lang || null, text: code.map((line) => line.text).join("\n"), lines: code });
+    wordsFrom = end + 1;
+    at = end;
+  }
+  words(wordsFrom, lines.length);
+  return out;
+}
+
+export interface InlinePart {
+  text: string;
+  code: boolean;
+  /** Where `text` starts in the words it was cut from. */
+  from: number;
+}
+
+/** Words cut at `inline code`. The marks touch no letter on their outer side, so "it`s and that`s" stays words. */
+export function inlineParts(text: string): InlinePart[] {
+  if (!text.includes("`")) return text ? [{ text, code: false, from: 0 }] : [];
+  const out: InlinePart[] = [];
+  let at = 0;
+  for (const found of text.matchAll(/(?<![\w`])(`{1,2})(?!`)([^\r\n]*?[^`\r\n])\1(?![\w`])/g)) {
+    const [whole, marks, inside] = found;
+    if (found.index > at) out.push({ text: text.slice(at, found.index), code: false, from: at });
+    // `` `a` `` : one space either side keeps the marks apart and isn't part of the code.
+    const padded = inside.length > 2 && inside.startsWith(" ") && inside.endsWith(" ") && inside.trim() !== "";
+    out.push({ text: padded ? inside.slice(1, -1) : inside, code: true, from: found.index + marks.length + (padded ? 1 : 0) });
+    at = found.index + whole.length;
+  }
+  if (at < text.length) out.push({ text: text.slice(at), code: false, from: at });
+  return out;
+}
+
+/** For a folded tile, a title or a preview: the words only, on one line, no fences and no code marks. Text that is only code is its first line. */
+export function wordsOnly(source: string): string {
+  const parts = partsOf(source);
+  const words = parts.filter((part) => part.kind === "words").map((part) => inlineParts(part.text).map((one) => one.text).join("")).join(" ").replace(/\s+/g, " ").trim();
+  if (words) return words;
+  const code = parts.find((part) => part.kind === "code");
+  return code?.kind === "code" ? (code.lines.find((line) => line.text.trim())?.text.trim() ?? "") : "";
+}
