@@ -1,0 +1,461 @@
+diff --git a/src/components/build/codeViewer/CodeCard.tsx b/src/components/build/codeViewer/CodeCard.tsx
+index 1c3612673..ab58002d6 100644
+--- a/src/components/build/codeViewer/CodeCard.tsx
++++ b/src/components/build/codeViewer/CodeCard.tsx
+@@ -1,6 +1,7 @@
+ // CodeCard: the build's files as tabs, and the one that is open in full (VW-05 Part 1). A file that changed an earlier version says which
+ // step did and against which, and marks the lines it added and took out beside their numbers.
+ 
++import { CodeInk, codeOff } from "@/components/code/CodeBlock";
+ import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+ import { toast } from "sonner";
+ 
+@@ -97,7 +98,7 @@ function Rows({ file, phone }: { file: CodeFile; phone: boolean }) {
+           <span aria-hidden="true" style={{ width: S.numbers, boxSizing: "border-box", paddingRight: 8, flexShrink: 0, textAlign: "right", color: t.label, userSelect: "none" }}>{row.number}</span>
+           <span aria-hidden="true" style={{ width: S.marks, flexShrink: 0, userSelect: "none" }}>{MARK[row.kind]}</span>
+           {SAID[row.kind] ? <span style={UNSEEN}>{`${SAID[row.kind]}: `}</span> : null}
+-          <span style={{ paddingRight: 16 }}>{row.text}</span>
++          <span style={{ paddingRight: 16, ...(codeOff() ? null : { color: t.text }) }}><CodeInk text={row.text} lang={/\.(\w+)$/.exec(file.name)?.[1]} /></span>
+         </div>
+       ))}
+     </div>
+diff --git a/src/components/build/stepViewer/StepCard.tsx b/src/components/build/stepViewer/StepCard.tsx
+index 6dc960a32..94898b208 100644
+--- a/src/components/build/stepViewer/StepCard.tsx
++++ b/src/components/build/stepViewer/StepCard.tsx
+@@ -7,6 +7,7 @@
+ //
+ // The card is as tall as its content up to its space. Taller, it scrolls inside and its last 40 fade until the end is reached.
+ 
++import { CodeInk, WordsWithCode } from "@/components/code/CodeBlock";
+ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+ 
+ import { ReaderAttachmentStrip, MessageMetaLine } from "@/components/build/AttachmentStrip";
+@@ -192,7 +193,7 @@ function Came({ s, label, testId, note, children }: { s: Sizes; label: string; t
+ }
+ 
+ /** Every line, numbered, in a hairline frame. A long line scrolls sideways; the numbers are never copied. */
+-function CodeFrame({ s, text, label = STEP_VIEWER_COPY.code }: { s: Sizes; text: string; label?: string }) {
++function CodeFrame({ s, text, lang = null, label = STEP_VIEWER_COPY.code }: { s: Sizes; text: string; lang?: string | null; label?: string }) {
+   const count = numberedLines(text);
+   const mono: CSSProperties = { fontFamily: DM_MONO, fontSize: s.code, lineHeight: `${s.codeLine}px`, tabSize: 2 };
+   return (
+@@ -201,7 +202,7 @@ function CodeFrame({ s, text, label = STEP_VIEWER_COPY.code }: { s: Sizes; text:
+         {Array.from({ length: count }, (_, at) => at + 1).join("\n")}
+       </pre>
+       <pre tabIndex={0} aria-label={label} style={{ ...mono, margin: 0, flex: "1 1 0", minWidth: 0, overflowX: "auto", overflowY: "hidden", touchAction: "pan-x pan-y", color: t.text }}>
+-        <code style={{ font: "inherit" }}>{text}</code>
++        <code style={{ font: "inherit" }}><CodeInk text={text} lang={lang} /></code>
+       </pre>
+     </div>
+   );
+@@ -248,14 +249,14 @@ function PromptBody({ s, step, ctx }: { s: Sizes; step: Step; ctx: StepCardConte
+       {step.attachmentsAt === "after" ? null : strip}
+       <WordsBox s={s} prompt>
+         <MakingText id={step.id} text={step.text}>
+-          <ChangedText text={step.text} changes={step.changes} />
++          {step.changes?.length ? <ChangedText text={step.text} changes={step.changes} /> : <WordsWithCode text={step.text} words={(one) => <ChangedText text={one} />} />}
+         </MakingText>
+       </WordsBox>
+       {step.attachmentsAt === "after" ? strip : null}
+       {defined}
+       {step.reply ? (
+         <Came s={s} label={replyLabelOf(step.replyKind)} testId="step-response" note={step.replyKind === "summary" ? REPLY_KIND_COPY.writtenByBuilderNoFile : null}>
+-          {step.reply}
++          <WordsWithCode text={step.reply} />
+         </Came>
+       ) : null}
+       <GapsLine gaps={replyGapsOf(step)} />
+@@ -278,7 +279,7 @@ function CodeBody({ s, step, ctx, parts }: { s: Sizes; step: Step; ctx: StepCard
+   if (view && (view.notShared || view.changes)) return <CodeReader step={step} defined={defined} groups={parts.groups} say={ctx.say} onGo={goTo} />;
+   return (
+     <>
+-      <CodeFrame s={s} text={step.text} />
++      <CodeFrame s={s} text={step.text} lang={/\.(\w+)$/.exec(step.filename ?? "")?.[1] ?? step.language} />
+       {view ? (
+         <CodeReader step={step} defined={defined} groups={parts.groups} say={ctx.say} onGo={goTo} codeShown />
+       ) : (
+diff --git a/src/components/build/tileBodies.tsx b/src/components/build/tileBodies.tsx
+index f43ec8d15..51eeb81b7 100644
+--- a/src/components/build/tileBodies.tsx
++++ b/src/components/build/tileBodies.tsx
+@@ -291,14 +291,14 @@ export function ReplyBlock({ reply, kind = null, onRead, indent = 0, lean = fals
+   const full = useTileFull();
+   if (lean) {
+     return (
+-      <p data-testid="prompt-reply" style={wholeIf(full, { ...RESPONSE_LINE, marginLeft: indent, ...measure })}>
++      <div data-testid="prompt-reply" style={wholeIf(full, { ...RESPONSE_LINE, marginLeft: indent, ...measure })}>
+         <span data-response-word="" style={ink ? { ...RESPONSE_WORD, color: ink } : RESPONSE_WORD}>{replyLabelOf(kind)} </span>
+         {usedIn ? <span data-used-in="" style={{ ...RESPONSE_WORD, color: ink }}>{`${usedIn} · `}</span> : null}
+         {(() => {
+           const words = full ? reply.trim() : reply.replace(/\s+/g, " ").trim();
+           return prose ? prose(words) : words;
+         })()}
+-      </p>
++      </div>
+     );
+   }
+   const more = reply.split(/\r?\n/).length > 2 || reply.length > 180;
+diff --git a/src/components/code/CodeBlock.tsx b/src/components/code/CodeBlock.tsx
+new file mode 100644
+index 000000000..70b710845
+--- /dev/null
++++ b/src/components/code/CodeBlock.tsx
+@@ -0,0 +1,45 @@
++// CodeBlock: fenced code inside words, `inline code`, and the colours both share with the site's other code.
++import { Fragment, useState, type CSSProperties, type ReactNode } from "react";
++import { MobileIcon } from "@/components/brand/MobileIcon";
++import { useIsPhone } from "@/components/shell/useMinWidth";
++import { inlineParts, languageName, partsOf, tokenLines, type Ink, type Token } from "@/lib/code/highlight";
++import { copyText } from "@/lib/connect/copyText";
++import { ring } from "@/lib/theme/controls";
++import { useInteractive } from "@/lib/theme/interactive";
++import { t, tokenAlpha } from "@/lib/theme/tokens";
++import { DM_MONO, FIGTREE } from "@/lib/theme/type";
++
++/** For the pictures of today's site: the pages as they were. */
++export const codeOff = (): boolean => (window as unknown as { __codeOff?: boolean }).__codeOff === true;
++const INK: Record<Exclude<Ink, null>, CSSProperties> = { comment: { color: t.label }, keyword: { color: "var(--kind-comment)" }, string: { color: t.evidence }, number: { color: "var(--kind-published)" }, call: { color: "var(--kind-topic)" }, add: { color: t.evidence }, remove: { color: t.dangerText } };
++export const Tokens = ({ line }: { line: readonly Token[] }) => <>{line.map((one, at) => (one.ink ? <span key={at} style={INK[one.ink]}>{one.text}</span> : <Fragment key={at}>{one.text}</Fragment>))}</>;
++/** Whole source, coloured, for the wells that draw their own numbers. */
++export function CodeInk({ text, lang }: { text: string; lang: string | null | undefined }) {
++  if (codeOff() || !lang) return <>{text}</>;
++  return <>{tokenLines(text, lang).map((line, at) => <Fragment key={at}>{at > 0 ? "\n" : null}<Tokens line={line} /></Fragment>)}</>;
++}
++export function CodeBlock({ text, lang }: { text: string; lang: string | null }) {
++  const phone = useIsPhone(); const { state, handlers } = useInteractive<HTMLButtonElement>(); const [copied, setCopied] = useState(false);
++  const mono: CSSProperties = { fontFamily: DM_MONO, fontSize: phone ? 12.5 : 13, lineHeight: "20px", whiteSpace: "pre", tabSize: 2 };
++  return (
++    <div data-testid="code-block" style={{ background: t.well, boxShadow: `inset 0 0 0 1px ${t.hairline}`, borderRadius: 8, overflow: "hidden", minWidth: 0, margin: 0 }}>
++      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", minHeight: phone ? 44 : 32, paddingLeft: 12, paddingRight: 4, borderBottom: `1px solid ${t.hairline}`, fontFamily: FIGTREE, fontSize: 13, lineHeight: "18px", color: t.label }}>
++        <span>{languageName(lang)}</span>
++        <button type="button" {...handlers} aria-label={`Copy ${languageName(lang)}`} onClick={async (event) => { event.stopPropagation(); if ((await copyText(text)) as unknown !== false) { setCopied(true); window.setTimeout(() => setCopied(false), 1600); } }} style={{ display: "inline-flex", alignItems: "center", gap: 6, minHeight: phone ? 44 : 24, padding: "0 8px", border: 0, borderRadius: 6, cursor: "pointer", background: state.hovered ? t.control : "transparent", color: t.text2, font: "inherit", fontWeight: 500, ...ring(state.focusVisible) }}>
++          <MobileIcon name={"copy" as never} size={14} />{copied ? "Copied" : "Copy"}
++        </button>
++      </div>
++      <pre tabIndex={0} aria-label={`${languageName(lang)} code`} style={{ ...mono, margin: 0, padding: "8px 12px 10px", overflowX: "auto", touchAction: "pan-x pan-y", color: t.text, outlineOffset: -2 }}><code style={{ font: "inherit" }}><CodeInk text={text} lang={lang} /></code></pre>
++    </div>
++  );
++}
++const INLINE: CSSProperties = { fontFamily: DM_MONO, fontSize: "0.88em", padding: "2px 5px", borderRadius: 4, background: tokenAlpha("label", 0.18), color: t.text, overflowWrap: "anywhere", boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone" };
++export const InlineCode = ({ text, words }: { text: string; words: (text: string) => ReactNode }) => <>{inlineParts(text).map((one, at) => (one.code ? <code key={at} style={INLINE}>{one.text}</code> : <Fragment key={at}>{words(one.text)}</Fragment>))}</>;
++/** Words as their place draws them, with fenced and inline code drawn as code. */
++export function WordsWithCode({ text, words = (one) => one, gap = 10, brief = false }: { text: string; words?: (text: string) => ReactNode; gap?: number; /** A folded tile: the words only. */ brief?: boolean }) {
++  if (codeOff()) return <>{words(text)}</>;
++  const parts = partsOf(text);
++  if (brief) return <InlineCode text={parts.map((one) => (one.kind === "words" ? one.text : "")).filter(Boolean).join(" ")} words={words} />;
++  if (!parts.some((one) => one.kind === "code")) return <InlineCode text={text} words={words} />;
++  return <>{parts.map((one, at) => <div key={at} style={{ marginTop: at > 0 ? gap : 0, minWidth: 0 }}>{one.kind === "code" ? <CodeBlock text={one.text} lang={one.lang} /> : <InlineCode text={one.text} words={words} />}</div>)}</>;
++}
+diff --git a/src/components/code/CodeLines.tsx b/src/components/code/CodeLines.tsx
+index f21590ecb..cff279b6d 100644
+--- a/src/components/code/CodeLines.tsx
++++ b/src/components/code/CodeLines.tsx
+@@ -5,6 +5,7 @@
+    cap, except where `compact` says so: then at most `COMPACT_LINES` lines show, with a plain "Show all N lines" under
+    them. Copy buttons elsewhere keep copying the raw code. */
+ 
++import { CodeInk } from "./CodeBlock";
+ import { useState } from "react";
+ 
+ import { useIsPhone } from "@/components/shell/useMinWidth";
+@@ -19,6 +20,7 @@ export const COMPACT_LINES = 8;
+ 
+ export interface CodeLinesProps {
+   text: string;
++  lang?: string | null;
+   /** In a compact place (a step's preview in a list or panel): cap at 8 lines until asked. */
+   compact?: boolean;
+   /** Cap at this many lines until asked, in a place with its own limit (the run view's 20). Wins over `compact`. */
+@@ -37,7 +39,7 @@ export interface CodeLinesProps {
+   hideToggle?: boolean;
+ }
+ 
+-export function CodeLines({ text, compact = false, maxLines, testId = "code-lines", label, empty, style, expanded, hideToggle = false }: CodeLinesProps) {
++export function CodeLines({ text, lang, compact = false, maxLines, testId = "code-lines", label, empty, style, expanded, hideToggle = false }: CodeLinesProps) {
+   const phone = useIsPhone();
+   const metrics = codeMetrics(phone);
+   const [own, setAll] = useState(false);
+@@ -69,7 +71,7 @@ export function CodeLines({ text, compact = false, maxLines, testId = "code-line
+               color: t.text,
+             }}
+           >
+-            <code style={{ font: "inherit" }}>{body}</code>
++            <code style={{ font: "inherit" }}><CodeInk text={body} lang={lang} /></code>
+           </pre>
+         </div>
+       </div>
+diff --git a/src/components/post/PostBody.tsx b/src/components/post/PostBody.tsx
+index 2f3153fbf..eaec2d8a1 100644
+--- a/src/components/post/PostBody.tsx
++++ b/src/components/post/PostBody.tsx
+@@ -17,6 +17,7 @@
+ // Heading in a post is a p with the heading style. `realHeadings` turns them
+ // into h2 and h3 for a surface that wants an outline; it never emits an h1.
+ 
++import { CodeBlock, codeOff } from "@/components/code/CodeBlock";
+ import { pieceHash } from "@/lib/build/addresses";
+ import { Fragment, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
+ 
+@@ -231,6 +232,7 @@ function renderBlock(node: Loose, ctx: Ctx, key: number, inset: number, firstHea
+         .map((child) => (child.type === "text" && typeof child.text === "string" ? child.text : ""))
+         .join("");
+       // A scroll region has to be reachable by keyboard.
++      if (!codeOff()) return <CodeBlock key={key} text={code} lang={String((node.attrs as Record<string, unknown> | undefined)?.language ?? "") || null} />;
+       return (
+         <pre key={key} tabIndex={0} style={scale.code}>
+           <code>{code}</code>
+diff --git a/src/components/post/PostCard.tsx b/src/components/post/PostCard.tsx
+index 466608bc0..551647d2a 100644
+--- a/src/components/post/PostCard.tsx
++++ b/src/components/post/PostCard.tsx
+@@ -4,6 +4,7 @@
+    body values are FeedPost's, copied (FeedPost's head is not a component of its own): a 40px author column and the content 12
+    apart, padding 20 0 16; the name 15/600 and `@handle · age` 14 `--label`; the heading at the card title size, 13/500. Only the heading and the replies strip are links to the post. */
+ 
++import { WordsWithCode } from "@/components/code/CodeBlock";
+ import { useState, type CSSProperties, type ReactNode } from "react";
+ 
+ import { Avatar } from "@/components/brand/Avatar";
+@@ -408,7 +409,7 @@ function TopicCard({ card: full, clamp = true, page = false, headingLevel = 3, r
+         )}
+ 
+         {card.text ? (
+-          <p
++          <div
+             style={{
+               ...plain,
+               marginTop: x ? X_ROW_GAP : 4,
+@@ -420,8 +421,8 @@ function TopicCard({ card: full, clamp = true, page = false, headingLevel = 3, r
+               ...(clamp && !page ? { display: "-webkit-box", WebkitLineClamp: phone ? 6 : 3, WebkitBoxOrient: "vertical", overflow: "hidden" } : null),
+             }}
+           >
+-            <ReferenceText text={card.text} />
+-          </p>
++            <WordsWithCode brief={clamp && !page} text={card.text} words={(one) => <ReferenceText text={one} />} />
++          </div>
+         ) : null}
+ 
+         {/* MC-14: wherever the post's text appears, the short label, at 13 in `--label`. */}
+diff --git a/src/components/social/Comments.tsx b/src/components/social/Comments.tsx
+index ffab49747..b8a07db4f 100644
+--- a/src/components/social/Comments.tsx
++++ b/src/components/social/Comments.tsx
+@@ -47,6 +47,7 @@
+ // this section says only "Something went wrong." or "You don't have access to
+ // this." (row 21) — and keeps what the reader typed in its box.
+ 
++import { WordsWithCode } from "@/components/code/CodeBlock";
+ import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
+ import { Link, useLocation, useNavigate } from "react-router-dom";
+ import { useQueryClient } from "@tanstack/react-query";
+@@ -1016,12 +1017,12 @@ function CommentItem({
+             {comment.workKind === "rebuild" ? <RebuildReplyCard comment={comment} phone={phone} /> : null}
+             {words.text && comment.workKind !== "rebuild" ? (
+               // Plain text, line breaks kept. Never HTML.
+-              <p
++              <div
+                 data-testid="comment-body"
+                 style={{ ...body, ...measure, color: t.text, margin: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}
+               >
+-                <ReferenceText text={words.text} />
+-              </p>
++                <WordsWithCode text={words.text} words={(one) => <ReferenceText text={one} />} />
++              </div>
+             ) : null}
+             {/* CN-04: a pasted link to a build or a piece of one, as its card. */}
+             {words.cards.length > 0 && comment.workKind !== "rebuild" ? (
+diff --git a/src/lib/code/highlight.ts b/src/lib/code/highlight.ts
+new file mode 100644
+index 000000000..b9d52e6fa
+--- /dev/null
++++ b/src/lib/code/highlight.ts
+@@ -0,0 +1,44 @@
++/** Code split into coloured tokens, a line at a time. Small on purpose. PURE. */
++export type Ink = "comment" | "keyword" | "string" | "number" | "call" | "add" | "remove" | null;
++export type Token = { text: string; ink: Ink };
++const NAMES: Record<string, string> = { ts: "TypeScript", tsx: "TypeScript", typescript: "TypeScript", js: "JavaScript", jsx: "JavaScript", javascript: "JavaScript", json: "JSON", py: "Python", python: "Python", sh: "Shell", bash: "Shell", shell: "Shell", zsh: "Shell", sql: "SQL", css: "CSS", html: "HTML", diff: "Diff", yaml: "YAML", yml: "YAML", env: "Environment", md: "Markdown", text: "Text", txt: "Text" };
++export const languageName = (lang: string | null | undefined): string => (lang ? (NAMES[lang.toLowerCase()] ?? lang) : "Text");
++const family = (lang: string | null | undefined): "c" | "hash" | "sql" | "diff" | "none" => {
++  const l = (lang ?? "").toLowerCase();
++  if (["ts", "tsx", "typescript", "js", "jsx", "javascript", "json", "css"].includes(l)) return "c";
++  if (["py", "python", "sh", "bash", "shell", "zsh", "yaml", "yml", "env"].includes(l)) return "hash";
++  return l === "sql" ? "sql" : l === "diff" ? "diff" : "none";
++};
++const WORDS = /^(?:const|let|var|function|return|if|else|for|while|of|in|new|import|from|export|default|async|await|type|interface|extends|class|throw|try|catch|finally|switch|case|break|continue|true|false|null|undefined|typeof|void|as|readonly|number|string|boolean|def|elif|pass|None|True|False|and|or|not|with|lambda|then|fi|do|done|echo|cd)$/;
++const SQL = /^(?:select|from|where|and|or|not|insert|into|values|update|set|delete|create|alter|table|policy|function|on|as|join|left|group|by|order|limit|returns|language|begin|end|null|is|in|exists|using|with|check|for|to)$/i;
++const C = /(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|(\b\d[\d_.]*\b)|([A-Za-z_$][\w$]*)/g;
++const HASH = /((?:^|(?<=\s))#[^\n]*)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|(\b\d[\d_.]*\b)|([A-Za-z_][\w-]*)/gm;
++const Q = /(--[^\n]*)|('(?:''|[^'])*')|(\b\d[\d_.]*\b)|([A-Za-z_]\w*)/g;
++export function tokenLines(source: string, lang: string | null | undefined): Token[][] {
++  const kind = family(lang), text = source.replace(/\r\n?/g, "\n");
++  if (kind === "diff") return text.split("\n").map((line) => [{ text: line, ink: line.startsWith("+") ? "add" : line.startsWith("-") ? "remove" : null }]);
++  if (kind === "none") return text.split("\n").map((line) => [{ text: line, ink: null }]);
++  const flat: Token[] = []; let at = 0;
++  for (const m of text.matchAll(kind === "c" ? C : kind === "hash" ? HASH : Q)) {
++    if (m.index > at) flat.push({ text: text.slice(at, m.index), ink: null });
++    const end = m.index + m[0].length;
++    const ink: Ink = m[1] ? "comment" : m[2] ? "string" : m[3] ? "number" : (kind === "sql" ? SQL : WORDS).test(m[4]) ? "keyword" : text[end] === "(" ? "call" : null;
++    flat.push({ text: m[0], ink }); at = end;
++  }
++  if (at < text.length) flat.push({ text: text.slice(at), ink: null });
++  const lines: Token[][] = [[]];
++  for (const token of flat) token.text.split("\n").forEach((part, i) => { if (i > 0) lines.push([]); if (part) lines[lines.length - 1].push({ text: part, ink: token.ink }); });
++  return lines;
++}
++export type Part = { kind: "words"; text: string } | { kind: "code"; lang: string | null; text: string };
++/** Words and the fenced code between them. A fence never closed stays as typed. */
++export function partsOf(source: string): Part[] {
++  const out: Part[] = []; let at = 0;
++  for (const m of source.matchAll(/(^|\n)[ \t]*```([\w+#-]*)[^\n]*\n([\s\S]*?)\n[ \t]*```[ \t]*(?=\n|$)/g)) {
++    const before = source.slice(at, m.index).replace(/^\n+|\n+$/g, ""); if (before.trim()) out.push({ kind: "words", text: before });
++    out.push({ kind: "code", lang: m[2] || null, text: m[3] }); at = m.index + m[0].length;
++  }
++  const rest = source.slice(at).replace(at ? /^\n+/ : /^$/, ""); if (rest.trim()) out.push({ kind: "words", text: rest });
++  return out;
++}
++export const inlineParts = (text: string): { text: string; code: boolean }[] => text.split(/(`[^`\n]+`)/g).filter(Boolean).map((one) => (one.length > 2 && one.startsWith("`") && one.endsWith("`") ? { text: one.slice(1, -1), code: true } : { text: one, code: false }));
+diff --git a/src/pages/site/compose/BuildList.tsx b/src/pages/site/compose/BuildList.tsx
+index 882c9dd42..0b1d85d1c 100644
+--- a/src/pages/site/compose/BuildList.tsx
++++ b/src/pages/site/compose/BuildList.tsx
+@@ -24,6 +24,7 @@
+ 
+    CA-03 P7: an agent that can use a tool reading content it doesn't control has the warning module under it. */
+ 
++import { codeOff, WordsWithCode } from "@/components/code/CodeBlock";
+ import { countsOfSteps } from "@/lib/build/stepAndOutputCounts";
+ import * as Menu from "@radix-ui/react-dropdown-menu";
+ import * as Popover from "@radix-ui/react-popover";
+@@ -1543,7 +1544,7 @@ function OutputMenu({ piece, of, props }: { piece: Step; of: Step | null; props:
+ 
+ const codeLabel = (step: Step): string => `${KIND_NAME.code}: ${stepTitle(step)}`;
+ /** RP-07: every line of a piece of code, numbered, for a step that is read whole. */
+-const CodeWhole = ({ step }: { step: Step }) => <LongLines numbered text={step.text} label={codeLabel(step)} testId="code-whole" />;
++const CodeWhole = ({ step }: { step: Step }) => <LongLines lang={/\.(\w+)$/.exec(step.filename ?? step.title ?? "")?.[1] ?? step.language} numbered text={step.text} label={codeLabel(step)} testId="code-whole" />;
+ 
+ /** TR-03: the sample inside a made piece: three numbered lines of code, a file's preview, a command's last lines, two lines of a text. Null: nothing past its title. RP-07: `reading`, all of it. */
+ function outputSample(piece: Step, full: boolean, reading: boolean, props: BuildListProps): ReactNode {
+@@ -2411,7 +2412,7 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
+         layoutBody.length > 0 ? (
+           /* TR-01: the body is the lines after the title, two at most (every one when shown in full); a one-line prompt has no box. */
+           <KeyText phone={phone} flush={props.reader} testId="key-text">
+-            <p
++            <div
+               ref={textRef}
+               data-full={full ? "true" : undefined}
+               data-testid="prompt-body"
+@@ -2425,14 +2426,14 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
+                   : { ...text(textStep.body, 400, t.text), lineHeight: "22px", margin: 0, overflowWrap: "anywhere", whiteSpace: "pre-line", ...clamp2 }
+               }
+             >
+-              <OutputProse text={phone && !full && !short ? layoutBody[0] : layoutBody.join(short ? " " : "\n")} outputs={mentionedIn(step, props)} />
+-            </p>
++              <WordsWithCode brief={!full} text={codeOff() || full ? (phone && !full && !short ? layoutBody[0] : layoutBody.join(short ? " " : "\n")) : step.text} words={(one) => <OutputProse text={one} outputs={mentionedIn(step, props)} />} />
++            </div>
+           </KeyText>
+         ) : null
+       ) : showText ? (
+       /* CONNECTIVITY 4b: the key text sits on the notepad layer. */
+       <KeyText phone={phone} flush={props.reader} testId="key-text">
+-      <p
++      <div
+         ref={textRef}
+         data-full={full ? "true" : undefined}
+         style={
+@@ -2448,11 +2449,11 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
+         }
+       >
+         {/* F19: plain words; a prompt with marked changes keeps its text as written, so the marks stay on their words. */}
+-        {step.changes?.length ? <ChangedText text={step.text} changes={step.changes} /> : <OutputProse text={full ? step.text : plainPreview(step.text)} outputs={mentionedIn(step, props)} />}
+-      </p>
++        {step.changes?.length ? <ChangedText text={step.text} changes={step.changes} /> : <WordsWithCode brief={!full} text={full ? step.text : codeOff() ? plainPreview(step.text) : step.text} words={(one) => <OutputProse text={one} outputs={mentionedIn(step, props)} />} />}
++      </div>
+       </KeyText>
+       ) : null}
+-      {step.reply && !brief ? <ReplyBlock reply={step.reply} kind={step.replyKind} indent={INDENT} lean {...responseOutput(step, props, outputTheme, onMapHead)} prose={(words) => <OutputProse text={words} outputs={mentionedIn(step, props)} />} /> : null}
++      {step.reply && !brief ? <ReplyBlock reply={step.reply} kind={step.replyKind} indent={INDENT} lean {...responseOutput(step, props, outputTheme, onMapHead)} prose={(words) => <WordsWithCode brief={!full} text={full ? step.reply ?? words : words} words={(one) => <OutputProse text={one} outputs={mentionedIn(step, props)} />} />} /> : null}
+       {step.outputShape ? <ShapeChip shape={step.outputShape} indent={INDENT} /> : null}
+       <TileCostLines step={step} audience="maker" groups={props.costGroups ?? []} indent={INDENT} />
+       <MadeLine names={props.outputs?.[step.id]?.length ? undefined : props.madeNames?.[step.id]} />
+diff --git a/src/pages/site/compose/stepReading.tsx b/src/pages/site/compose/stepReading.tsx
+index 09b8641b4..a169794c4 100644
+--- a/src/pages/site/compose/stepReading.tsx
++++ b/src/pages/site/compose/stepReading.tsx
+@@ -5,6 +5,7 @@
+    A long text is folded in one way (`LongLines`): up to 200 lines whole, and past that its first 40 and its last 20, with how many stand
+    between them. Show all opens it for the visit. A long line scrolls sideways inside it, and never takes the page with it. */
+ 
++import { CodeInk } from "@/components/code/CodeBlock";
+ import { createContext, useContext, useMemo, useRef, useState, type CSSProperties } from "react";
+ 
+ import { COMMAND_COPY, foldLines, outputLinesOf } from "@/lib/build/commandFacts";
+@@ -34,7 +35,7 @@ const FOLD = 46;
+ const MONO: CSSProperties = { margin: 0, fontFamily: DM_MONO, fontSize: textStep.meta, lineHeight: "18px" };
+ const numbers = (from: number, count: number) => Array.from({ length: count }, (_, at) => from + at).join("\n");
+ 
+-export function LongLines({ text, label, numbered = false, testId }: { text: string; label: string; /** Code has its line numbers; what a command printed has none. */ numbered?: boolean; testId?: string }) {
++export function LongLines({ text, label, numbered = false, testId, lang }: { lang?: string | null; text: string; label: string; /** Code has its line numbers; what a command printed has none. */ numbered?: boolean; testId?: string }) {
+   const [all, setAll] = useState(false);
+   const box = useRef<HTMLDivElement | null>(null);
+   const { state, handlers } = useInteractive<HTMLDivElement>();
+@@ -54,7 +55,7 @@ export function LongLines({ text, label, numbered = false, testId }: { text: str
+       ) : null}
+       <div ref={box} role="region" aria-label={label} tabIndex={0} {...handlers} style={{ overflowX: "auto", overflowY: "hidden", minWidth: 0, outline: "none", borderRadius: r.control, ...ring(state.focusVisible) }}>
+         <pre data-testid="long-lines-head" style={{ ...MONO, width: "max-content", minWidth: "100%", boxSizing: "border-box", padding: `0 ${space[3]}px`, color: t.text }}>
+-          {head.join("\n")}
++          <CodeInk text={head.join("\n")} lang={lang} />
+         </pre>
+         {folded > 0 ? (
+           <div onClick={(event) => event.stopPropagation()} style={{ ...rule, position: "sticky", left: 0, display: "flex", alignItems: "center", gap: space[3], padding: `0 ${space[3]}px`, fontFamily: FIGTREE, fontSize: textStep.meta, lineHeight: "18px", color: t.label }}>
+@@ -73,7 +74,7 @@ export function LongLines({ text, label, numbered = false, testId }: { text: str
+         ) : null}
+         {folded > 0 ? (
+           <pre data-testid="long-lines-tail" style={{ ...MONO, width: "max-content", minWidth: "100%", boxSizing: "border-box", padding: `0 ${space[3]}px`, color: t.text }}>
+-            {tail.join("\n")}
++            <CodeInk text={tail.join("\n")} lang={lang} />
+           </pre>
+         ) : null}
+       </div>
+diff --git a/src/pages/site/compose/tileRecipes.tsx b/src/pages/site/compose/tileRecipes.tsx
+index 1d9632b6e..64a3df98b 100644
+--- a/src/pages/site/compose/tileRecipes.tsx
++++ b/src/pages/site/compose/tileRecipes.tsx
+@@ -1,6 +1,7 @@
+ /* CA-15b P3: the tile pieces, at the sizes of the boards "Tiles: prompts, results and parts" and "Tiles: agents, decisions
+    and sources". Every paint is a token. The List's tiles and the readers' tiles take their look from here. */
+ 
++import { CodeInk } from "@/components/code/CodeBlock";
+ import type { CSSProperties, ButtonHTMLAttributes, ReactNode, Ref } from "react";
+ 
+ import { Glyph } from "@/components/brand/Glyph";
+@@ -324,7 +325,7 @@ export function SmallCodeWell({ text, lines = 3, testId = "code-lines", label }:
+         {shown.map((_, at) => at + 1).join("\n")}
+       </span>
+       <pre data-testid={testId} style={{ margin: 0, paddingLeft: space[2], color: t.text, overflowX: "auto", fontFamily: DM_MONO, fontSize: textStep.meta, lineHeight: "18px" }}>
+-        {shown.join("\n")}
++        <CodeInk text={shown.join("\n")} lang={/\.(\w+)$/.exec(label ?? "")?.[1]} />
+       </pre>
+     </div>
+   );
+diff --git a/src/pages/site/openbuilds/PostReplies.tsx b/src/pages/site/openbuilds/PostReplies.tsx
+index 8ca19395c..206642284 100644
+--- a/src/pages/site/openbuilds/PostReplies.tsx
++++ b/src/pages/site/openbuilds/PostReplies.tsx
+@@ -5,6 +5,7 @@
+    to a reply sit 34 in; two levels are drawn, and a deeper branch is `View 3 more replies`. A pinned reply is the same reply
+    inside a Card (the Card fill, radius 12, no border), with `Pinned by @maya` after its age. */
+ 
++import { WordsWithCode } from "@/components/code/CodeBlock";
+ import { forwardRef, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from "react";
+ import { Link } from "react-router-dom";
+ 
+@@ -192,7 +193,7 @@ export function ReplyAnatomy({ reply, children, phone = false }: { reply: ReplyI
+             {reply.answering}
+           </p>
+         ) : null}
+-        {reply.body ? <p style={{ ...plain, marginTop: 4, fontSize: 15, lineHeight: "20px", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}><ReferenceText text={reply.body} /></p> : null}
++        {reply.body ? <div style={{ ...plain, marginTop: 4, fontSize: 15, lineHeight: "20px", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}><WordsWithCode text={reply.body} words={(one) => <ReferenceText text={one} />} /></div> : null}
+         <Attachments attachments={reply.attachments} />
+         {reply.aiLabel ? (
+           <p data-testid="reply-ai-label" style={{ ...plain, marginTop: 8, fontSize: 13, lineHeight: "20px", color: t.label }}>
